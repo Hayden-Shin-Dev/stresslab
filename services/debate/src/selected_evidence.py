@@ -87,10 +87,7 @@ async def resolve(selections, snapshot, *, known_news=()):
                 try:
                     origin, body = await _read_news(article['url'])
                 except (TimeoutError, OSError, ValueError):
-                    # The matched RSS title is still available if the publisher blocks the article.
-                    heading = f"RSS 제목만 확인. 본문 미확인.\n제목: {article['title']}"
-                    result.update(title=article['title'], url=article['url'], content_status='headline_only',
-                                  excerpt=heading + f"\n언론사: {article.get('publisher') or '미확인'}")
+                    raise ValueError('기사 원문을 읽지 못했습니다. 원문을 확인할 수 있는 다른 기사를 선택해 주세요.')
                 else:
                     result.update(title=article['title'], url=origin, content_status='article',
                                   excerpt=excerpt(body))

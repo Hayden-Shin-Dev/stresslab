@@ -55,9 +55,8 @@ def test_news_resolves_from_server_not_browser(monkeypatch):
     expired = selected_evidence.monotonic() + 181
     monkeypatch.setattr(selected_evidence, "monotonic", lambda: expired)
     blocked = run(resolve([c.SourceSelection(kind="news", id=feed_url)], None))[0]
-    assert blocked["status"] == "ready" and blocked["content_status"] == "headline_only"
-    assert blocked["url"] == feed_url and blocked["title"] == "서버 제목"
-    assert "본문 미확인" in blocked["excerpt"] and "서버 제목" in blocked["excerpt"]
+    assert blocked["status"] == "unavailable" and 'excerpt' not in blocked
+    assert '원문' in blocked['reason']
 
 
 def test_market_snapshot_must_match():

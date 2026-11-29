@@ -144,7 +144,7 @@ def create_app(deps=None, upstream=None, gateway_key=None):
     async def trusted_gateway(request: Request, call_next):
         if request.url.path in ("/healthz", "/api/healthz"):
             return JSONResponse({"status": "ok", "service": "stresslab-common-api"})
-        if request.url.path == "/internal/scheduled-debates":
+        if request.url.path in ("/internal/scheduled-debates", "/internal/daily-reports"):
             # 예약 작업 전용. APIM에 노출하지 않으며, 처리 함수가 X-Scheduler-Key를 확인합니다.
             response = await call_next(request)
             response.headers["Cache-Control"] = "no-store"

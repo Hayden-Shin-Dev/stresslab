@@ -5,3 +5,5 @@ from news_scenarios import install as install_news
 
 install(app)
 install_news(app)
+from daily_reports import install as install_daily_reports
+install_daily_reports(app)
