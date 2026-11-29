@@ -1208,6 +1208,15 @@ html body .ws-side-panel .ws-metric-table table thead th{background:var(--rm-fac
 #app#app#app#app#app#app#app#app#app#app#app#app#app .ui58 :is(.gx-rail,.h53-utilities) button .p58-nav-icon{filter:drop-shadow(1px 0 0 #1f1a12) drop-shadow(-1px 0 0 #1f1a12) drop-shadow(0 1px 0 #1f1a12) drop-shadow(0 -1px 0 #1f1a12)}
 #app#app#app#app#app#app#app#app#app#app#app#app#app .ui58 .gx-rail button .p58-nav-icon{width:48px!important;height:64px!important;margin:calc(-1 * var(--space-2)) 0 -12px;object-fit:contain}
 #app#app#app#app#app#app#app#app#app#app#app#app#app .ui58 .h53-utilities button .p58-nav-icon{width:40px!important;height:53px!important;margin:calc(-1 * var(--space-2)) 0 -8px;object-fit:contain}
+/* Every left launcher uses the scenario-analysis label's type and outline. */
+#app#app#app#app#app#app#app#app#app#app#app#app#app .ui58 .gx-rail > .h53-button > span {
+  font:700 11px/1.2 WhatIfApple,sans-serif!important;
+  color:#fff2cc!important;
+  text-shadow:0 1px 0 #1f1a12,1px 0 0 #1f1a12,-1px 0 0 #1f1a12,0 -1px 0 #1f1a12,0 0 3px #1f1a12!important;
+  letter-spacing:normal!important;
+  text-align:center;
+  white-space:normal;
+}
 
 /* Suggested questions: one row; a narrow window scrolls it sideways (no count limit). */
 html body .ws-side-panel .fig-chat-prompts:not(#_k){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;max-width:100%!important;width:auto!important;gap:8px!important;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:0 0 4px!important;margin:var(--k-gap-3) 0!important}
@@ -1898,9 +1907,6 @@ html body .ws-side-panel .ws-discussion-settings .ws-evidence { max-height: 68px
   transform: none !important;
   line-height: 1.2 !important;
 }
-#app#app#app#app#app#app .ui57 .gx-rail > [data-gx=market-regime-shortcut] > span {
-  color: #fff !important;
-}
 #app#app .gx-rail:has(> [data-gx=p57-scenario-shortcut]) { gap: var(--space-2) !important; }
 @media (max-width: 767px) {
   html body .ws-scenario-overlay .fig-model-row .fig-period-label { grid-area: auto; }
@@ -2231,9 +2237,6 @@ html body .ws-scenario-overlay .fig-stress-overlay-svg .fig-history-ohlc.is-curs
 }
 #app .minute-calendar-day.in-range span { color: inherit !important; }
 #app .minute-calendar-day.in-range i { background: #ffda78 !important; }
-#app .gx-rail [data-gx="market-regime-shortcut"] > span {
-  color: inherit; font: inherit; line-height: 1.3; text-align: center;
-}
 
 /* Stretch the board itself, keeping all interactive content inside its paper. */
 #app#app#app .ui47 .clipboard46.paper47 {
