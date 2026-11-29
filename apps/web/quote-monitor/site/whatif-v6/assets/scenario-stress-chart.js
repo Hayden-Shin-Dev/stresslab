@@ -380,11 +380,22 @@
     const prePlay = !run;
     const periodName = periods.get(period);
     const intraday = period === "tick" || period.startsWith("minute");
-    const fullHistory = new Map(codes.map(code => [code, historyForPeriod(
-      priceSeries[code] || [],
-      period,
-      run?.priceSnapshot?.[code]?.adjusted === true && results.has(code)
-    )]));
+    const fullHistory = new Map(codes.map(code => {
+      const anchor = run?.priceSnapshot?.[code];
+      const raw = priceSeries[code] || [];
+      // Freeze observations at PLAY; later quotes belong to the actual path after PLAY.
+      const before = anchor ? raw.filter(row => Date.parse(row.observedAt || row.at) <= Date.parse(anchor.at)) : raw;
+      const rows = historyForPeriod(before, period, anchor?.adjusted === true && results.has(code));
+      if (!anchor || !finite(anchor.price) || !Number.isFinite(Date.parse(anchor.at))) return [code, rows];
+      const point = historyForPeriod([{at:intraday ? anchor.at : dateKey(anchor.at), observedAt:anchor.at,
+        price:anchor.price, interval:intraday ? 'tick' : '1d', source:'quotes/latest'}], period, false)[0];
+      if (!point) return [code, rows];
+      const last = rows.at(-1);
+      const fixed = last?.t === point.t ? {...last, price:anchor.price, observedAt:anchor.at,
+        ...(validBar(last.open,last.high,last.low,last.price) ? {
+          high:Math.max(last.high,anchor.price),low:Math.min(last.low,anchor.price)} : {})} : point;
+      return [code, [...rows.filter(row=>row.t<point.t), fixed]];
+    }));
     const periodDates=[...new Set([...fullHistory.values()].flatMap(rows=>rows.map(row=>row.t)))].sort((a,b)=>a-b);
     const limit=quoteHistory?.range ? periodDates.length : state.limit;
     const offset=Math.min(state.offset,Math.max(0,periodDates.length-limit));
@@ -445,6 +456,8 @@
       }
       if (s.plotResult && s.basis) {
         values.push(s.basis);
+        const live = quoteHistory?.range?.latest?.[s.code];
+        if (live && finite(live.price) && Date.parse(live.at)>Date.parse(run.priceSnapshot[s.code].at)) values.push(live.price);
         for (const mark of s.projections) for (const point of mark.points.values())
           values.push(pointPrice(s.basis,point.close), ...(representation === "line" ? [] :
             [pointPrice(s.basis,point.high),pointPrice(s.basis,point.low)]));
@@ -465,7 +478,7 @@
       const dateLabelY = bottom + 24;
       const basisLabelY = bottom + 46;
       const nowX = hasResult ? left + (right - left) * (data.horizon === 20 ? .40 : .62) : right;
-      const histRight = hasResult ? nowX - 10 : right;
+      const histRight = hasResult ? nowX : right;
       const labeled = series.find(item=>item.code===focus) || (series.length===1?series[0]:null);
       const reserveEndCards=Boolean(hasResult&&plotWidth>=(data?.horizon===20?900:700)&&labeled?.plotResult&&labeled.basis);
       const showEndCards=reserveEndCards;
@@ -477,8 +490,8 @@
           - (series.length * scenarioKinds.length - 1) / 2) * slotWidth;
       const y = v => top + (hi - v) / (hi - lo) * (bottom - top);
       const slots = new Map(visibleDates.map((time,index)=>[time,index]));
-      const cadence = (histRight-left) / Math.max(1,visibleDates.length);
-      const x = t => left + (slots.get(t)+.5)*cadence;
+      const cadence = (histRight-left) / Math.max(1,visibleDates.length-1);
+      const x = t => visibleDates.length===1 ? histRight : left + slots.get(t)*cadence;
       const barSlot = Math.max(1,Math.min(19,cadence*.8/Math.max(1,series.length)));
       const grid = Array.from({length:7},(_,k)=>k).map(k => {
         const val = hi - (hi - lo) * k / 6, yy = y(val);
@@ -530,14 +543,15 @@
         const drawn = priceSamples(s.history, Math.max(500, plotWidth), pinnedTime).map(point=>({
           ...point,tooltip:observationTooltip(point,s.name,period,clock),key:escape([s.code,period,point.t].join(":"))
         }));
-        const pts = representation==='line' ? drawn.map(p => `${x(p.t).toFixed(1)},${y(p.price).toFixed(1)}`).join(" ") : "";
+        const historyX = t => s.plotResult && t===s.history.at(-1)?.t ? nowX : x(t);
+        const pts = representation==='line' ? drawn.map(p => `${historyX(p.t).toFixed(1)},${y(p.price).toFixed(1)}`).join(" ") : "";
         const line = s.history.length > 1
           ? `<polyline points="${pts}" class="fig-stress-actual-line" style="stroke:${color}"${dashAttr}><title>${escape(s.name)} 실제 관측 ${s.history.length}건 · 가격 (원)</title></polyline>`
-          : s.history.length === 1 ? shapeSvg(shape, x(s.history[0].t), y(s.history[0].price), 4, `class="fig-stress-actual-dot" style="stroke:${color}"`) : "";
+          : s.history.length === 1 ? shapeSvg(shape, historyX(s.history[0].t), y(s.history[0].price), 4, `class="fig-stress-actual-dot" style="stroke:${color}"`) : "";
         const candleWidth = Math.max(1, Math.min(15,barSlot*.75));
-        const barX = t => x(t)+(seriesIndex-(series.length-1)/2)*barSlot;
+        const barX = t => s.plotResult && t===s.history.at(-1)?.t ? nowX : x(t)+(seriesIndex-(series.length-1)/2)*barSlot;
         const hitPoints=state.visible.history ? drawn.map(point=>
-          `<circle cx="${representation==="line"?x(point.t):barX(point.t)}" cy="${y(point.price)}" r="8"
+          `<circle cx="${representation==="line"?historyX(point.t):barX(point.t)}" cy="${y(point.price)}" r="8"
             class="fig-stress-hit" data-quote-key="${point.key}" ${point.tooltip.attributes} pointer-events="none"/>`).join("") : "";
         const observations = !state.visible.history ? "" : representation === "line" ? line : drawn.map(p => {
           const px = barX(p.t);
@@ -595,7 +609,11 @@
           const label=finite(endpoint)&&series.length===1&&!news?`<title>${escape(mark.name+" "+pct(endpoint))}</title>`:"";
           return `<g class="fig-projection">${label}${resultLine}${glyphs}</g>`;
         }).join("");
-        return `<g class="fig-stress-series${dim}" data-code="${escape(s.code)}">${observations}${latest}${basisDot}<g data-forecast-style="${representation}">${marks}</g>${hitPoints}</g>`;
+        const after = quote && Date.parse(quote.at)>Date.parse(run.priceSnapshot[s.code].at) ? quote : null;
+        const elapsed = after ? (Date.parse(after.at)-Date.parse(run.priceSnapshot[s.code].at))/86400000 : 0;
+        const actualX = dayX(Math.min(data.horizon,Math.max(.015,elapsed)));
+        const actual = after ? `<path class="fig-post-play-actual" d="M${nowX} ${y(s.basis)}L${actualX} ${y(after.price)}" stroke="${color}" stroke-width="2" fill="none"/><circle class="fig-quote-last-point" cx="${actualX}" cy="${y(after.price)}" r="4" fill="${color}" data-last-code="${escape(s.code)}" data-last-price="${after.price}" data-last-at="${escape(after.at)}"><title>${escape(latestLabel(after))}</title></circle>` : '';
+        return `<g class="fig-stress-series${dim}" data-code="${escape(s.code)}">${observations}${latest}${basisDot}<g data-forecast-style="${representation}">${marks}</g>${actual}${hitPoints}</g>`;
       }).join("");
       const forecastArea = hasResult ? `<rect x="${nowX}" y="${top}" width="${right-nowX}" height="${bottom-top}" class="fig-projection-zone"/>` : "";
       const range=quoteHistory?.range;

@@ -78,12 +78,19 @@ def test_selected_evidence_is_frozen(monkeypatch):
     calls=[]
     async def resolver(selections,snapshot):
         calls.append(1)
-        return [{'kind':'news','id':'article','status':'ready','title':'제목','url':'https://example.com','excerpt':'제목만 수집'}]
+        return [{'kind':'news','id':'article','status':'ready','title':'기사 제목','url':'https://example.com',
+                 'content_status':'article','excerpt':'원문 본문.\n제목에 없는 기사 본문의 핵심 사실입니다.'}]
     monkeypatch.setattr(selected_evidence,'resolve',resolver)
     orch,store,sender=make()
     req=start_req()
     run(orch.handle(req))
     bundle=next(iter(store.bundles.values()))
     assert bundle['selected_sources'][0]['source_id'] in {s['id'] for s in bundle['S_sources']}
+    for role in c.ROLES:
+        inputs=[data for name,data in orch.llm.calls if name == 'persona_'+role]
+        assert inputs and all(any('제목에 없는 기사 본문의 핵심 사실' in source['excerpt']
+                                 for source in data['S_sources']) for data in inputs)
+    moderator=[data for name,data in orch.llm.calls if name == 'debate_summary']
+    assert moderator and '제목에 없는 기사 본문의 핵심 사실' in moderator[0]['selected_source_text'][0]['excerpt']
     run(orch.handle(req))
     assert len(calls)==1
