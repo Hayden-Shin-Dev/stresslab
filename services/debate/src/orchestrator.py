@@ -277,9 +277,31 @@ class Orchestrator:
                     continue
                 res = (self._failed_msg(d, round_id, phase, call, f"{type(res).__name__}: {str(res)[:200]}"), True)
             msg, is_new = res
+            scope_notice = (phase == "USER_ANSWER" and msg["status"] == "published"
+                            and msg["output"].get("intent") == "unsupported"
+                            and msg["output"].get("display_text") in ("", validate.SCOPE_NOTICE))
+            if scope_notice:
+                # Retain each validated decision for retries/audit without four public refusals.
+                if is_new:
+                    msg = {**msg, "output": {**msg["output"], "summary_text": "", "display_text": "", "tts_text": ""}}
+                    await self.store.save_message(msg, "message.created", {
+                        "message_id": msg["message_id"], "role": msg["role"],
+                        "phase": phase, "question_id": msg["question_id"], "silent": True, "scope_notice": True})
+                by_role[call["role"]] = msg
+                continue
             if is_new:
                 await self._save(msg)
             by_role[call["role"]] = msg
+        if phase == "USER_ANSWER" and not transient and not any(
+                msg["status"] == "published" and msg["output"].get("intent") != "unsupported"
+                and not is_silent(msg["output"]) for msg in by_role.values()) and any(
+                msg["status"] == "published" and msg["output"].get("intent") == "unsupported"
+                and msg["output"].get("display_text") in ("", validate.SCOPE_NOTICE) for msg in by_role.values()):
+            question_id = calls[0]["question_id"]
+            await self.store.add_event(d["debate_id"], f"{d['debate_id']}:{question_id}:scope",
+                                       "debate.guidance", {"role": "moderator", "question_id": question_id,
+                                                           "display_text": validate.SCOPE_NOTICE})
+            await self.publisher.flush(d["debate_id"])
         if transient:   # 성공한 발언은 저장됐으니, 재배달 때 나머지만 다시 만듭니다.
             raise transient
         return by_role

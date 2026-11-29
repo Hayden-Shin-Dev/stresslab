@@ -190,6 +190,7 @@ window.installWhatIfHandoff = function (a) {
     const c=snapshot.conditions;if(['fx','rate','oil','vix'].some(k=>s.sim[k]===''||!Number.isFinite(c[k]))||Math.abs(c.fx)>30||Math.abs(c.rate)>3||Math.abs(c.oil)>80||Math.abs(c.vix)>80){s.runError='네 충격 변수의 입력 범위를 확인해 주세요.';repaint();return;}
     const controller=new AbortController(),ticket=++epoch;pending=controller;s.runError='';phase='시나리오를 계산하고 있습니다.';repaint();const timer=setTimeout(()=>controller.abort(),snapshot.includeNews?150000:45000);
     try{
+      const quotePayload=await request('/quotes/latest',null,controller.signal);
       const cap=capabilities.get(key)||await support(key);
       if(ticket!==epoch)return;
       if(!cap)throw Error('분석 모델에 연결할 수 없습니다. 잠시 후 다시 실행해 주세요.');
@@ -198,7 +199,6 @@ window.installWhatIfHandoff = function (a) {
       }
       if(selected.some(code=>!cap.assets.has(code)))throw Error('이 모델이 지원하는 종목을 선택해 주세요.');
       const previous=current();
-      const quotePayload=conditional&&snapshot.mode!=='portfolio'?{}:await request('/quotes/latest',null,controller.signal);
       const quotes=Object.fromEntries((quotePayload.quotes||[]).filter(q=>q.record_type==='quote_latest'&&q.is_mock===false&&Number(q.price)>0&&Number.isFinite(Date.parse(q.event_time))).map(q=>[q.asset_id,{price:Number(q.price),at:q.event_time,venue:q.venue,session:q.session}]));
       const lots=structuredClone(holdings()).filter(x=>selected.includes(x.code)).map(x=>({...x,price:quotes[x.code]?.price||null,priceAt:quotes[x.code]?.at||null}));
       const positions=selected.map(asset_id=>{
@@ -219,9 +219,9 @@ window.installWhatIfHandoff = function (a) {
       if(result.horizon_trading_days!==snapshot.horizon||result.model!==snapshot.model||JSON.stringify(result.assets.map(x=>x.asset_id).sort())!==JSON.stringify(selected))throw Error('요청 조건과 반환 결과가 다릅니다. 다시 실행해 주세요.');
       if(previous?.stressResult&&!previous.archived&&previous.stressModel!==WHATIF_CONDITIONAL_MODEL)archive.archive(previous);
       const news=snapshot.includeNews?{status:'pending'}:null;
-      const prices=conditional?Object.fromEntries(result.assets.map(row=>[row.asset_id,{
-        price:row.adjusted_basis,at:result.model_context.as_of_trading_date+'T06:30:00Z',adjusted:true
-      }])):Object.fromEntries(selected.filter(code=>quotes[code]).map(code=>[code,quotes[code]]));
+      // Price anchors are execution quotes, independent of the model's training basis.
+      const prices=Object.fromEntries(selected.filter(code=>quotes[code]).map(code=>[code,quotes[code]]));
+      if(selected.some(code=>!prices[code]))throw Error('시작 가격을 확인하지 못했습니다. 시세를 다시 조회한 뒤 실행해 주세요.');
       const run={id:result.analysis_id||crypto.randomUUID(),at:snapshot.at,version:'V6',appVersion:'6.0.0',targetKey:snapshot.mode==='portfolio'?'portfolio':'stocks',targetLabel:snapshot.mode==='portfolio'?'선택 보유 종목':'선택 종목',conditions:c,newsScenarios:news,showNewsOnChart:snapshot.includeNews,horizon:result.horizon_trading_days,stressMode:snapshot.mode,stressModel:snapshot.model,personaIds:[...s.selectedRoles],inputSnapshot:snapshot,priceSnapshot:structuredClone(prices),portfolioLots:lots,stressResult:structuredClone(result),source_kind:'api',azureAnalysisId:result.ai_handoff?.ready?result.analysis_id:null,azureStatus:'ready',azureScope:`선택 ${selected.length}종목 · ${snapshot.mode==='portfolio'?'개인 보유분':'독립 종목 계산'}`,autoSummary:true};
       commit(run);persist();
       if(news?.status==='pending'){
