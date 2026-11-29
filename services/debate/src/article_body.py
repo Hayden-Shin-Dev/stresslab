@@ -8,7 +8,7 @@ import socket
 import ssl
 from html.parser import HTMLParser
 from time import monotonic
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 _MAX_BODY = 2 * 1024 * 1024
 
@@ -61,7 +61,8 @@ class _BodyParser(HTMLParser):
         body = tag == "article" or attrs.get("itemprop") == "articleBody" or attrs.get("id") in {
             "dic_area", "articleBodyContents", "article-body", "article-view-content-div", "harmonyContainer",
             "article_txt", "articleBody", "article_body", "newsContent", "articleBodyText",
-            "textBody", "articletxt", "newsEndContents", "article_content", "newsct_article"
+            "textBody", "articletxt", "newsEndContents", "article_content", "newsct_article",
+            "article_text", "news_text", "news_body", "article-view", "articleViewCon", "articleDetail"
         }
         skip = tag in {"script", "style", "header", "footer", "aside", "nav", "noscript", "form"}
         self._stack.append((tag, body, skip))
@@ -101,13 +102,18 @@ def read_article(source_url: str) -> tuple[str, str]:
     url = source_url
     if urlsplit(url).hostname == "news.google.com":
         from googlenewsdecoder import gnewsdecoder
-        resolved = gnewsdecoder(url, timeout=4)
+        resolved = gnewsdecoder(url, timeout=8)
         if not (resolved.get("success") or resolved.get("status")):
             raise ValueError("뉴스 원문 주소를 확인하지 못했습니다. 다른 기사를 선택해 주세요.")
         url = resolved["decoded_url"]
     deadline = monotonic() + 12
     for _ in range(5):
         parts = urlsplit(url)
+        # RSS can contain an old HTTP publisher URL that browsers upgrade to HTTPS.
+        # Still use only public HTTPS connections with the same SSRF/DNS checks.
+        if parts.scheme == 'http' and parts.port in (None, 80) and parts.username is None and parts.password is None:
+            url = urlunsplit(('https', parts.hostname or '', parts.path, parts.query, ''))
+            parts = urlsplit(url)
         if (parts.scheme != "https" or not parts.hostname or parts.username is not None
                 or parts.password is not None or parts.port not in (None, 443)):
             raise ValueError("공개 HTTPS 기사 원문만 읽을 수 있습니다.")

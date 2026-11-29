@@ -2682,6 +2682,7 @@ License: GPL-3+
  -->
 <script src="./assets/scenario-window.js?v=news-evidence-20261128"></script>
 <script src="./assets/scenario-workspace.js?v=chat-history"></script>
+<script src="./assets/private-daily-reports.js?v=1"></script>
 <link rel="stylesheet" href="./assets/scenario-workspace.css?v=chat-release">
 <script src="./assets/scenario-stress-chart.js?v=chat-history"></script>
 <script src="./assets/handoff-comparison.js"></script>
@@ -2697,6 +2698,7 @@ License: GPL-3+
 <link rel="stylesheet" href="./assets/handoff-windows.css">
 <link rel="stylesheet" href="./assets/scenario-layout.css">
 <link rel="stylesheet" href="./assets/retro-modern.css?v=spacing-scale-part-2">
+<link rel="stylesheet" href="./assets/private-service.css?v=1">
 <link rel="stylesheet" href="./assets/scenario-controls.css">
 <link rel="stylesheet" href="./assets/scenario-chat.css?v=chat-history">
 <script src="./assets/retro-fx.js?v=6.2-chat-history" defer></script>
@@ -26733,8 +26735,8 @@ function mr35ReportPanel(){const hs=S.holdings||[],runs=[...S.runs].reverse();re
 function mr35MeetingPanel(){const list=meetingDays().sort((a,b)=>new Date(b.at)-new Date(a.at));return `${mr35Heading('최근 회의 요약','V3.4 회의록에서 개인이 볼 수 있는 회의와 AI Agent의 의견을 가져옵니다.')}
  ${list.length?`<div class="mr35-meetings">${list.slice(0,30).map(m=>`<article class="mr35-meeting"><div><span class="mr35-pill subtle">${E(m.status||'회의록')}</span><time>${mr35Date(m.at)}</time></div><h3>${E(m.title||'회의록')}</h3><p>${E((m.summary||'요약 없음').slice(0,300))}</p>${m.disagreements?`<p class="mr35-note">관점 차이: ${E(m.disagreements.slice(0,120))}</p>`:''}<button data-action="mr35-link-meeting" data-id="${E(m.id)}">전체 회의록 열기 ${mr35Icon('arrow')}</button></article>`).join('')}</div>`:`<div class="mr35-empty"><h3>저장된 회의록이 없습니다</h3><p>AI Agent에서 회의를 시연하거나 회의록을 저장하면 이곳에 반영됩니다.</p></div>`}
  <div class="mr35-modal-actions"><button class="mr35-primary" data-action="mr35-to-meetings">전체 회의록 보기 ${mr35Icon('arrow')}</button></div>`;}
-function mr35SimPanel(){const rs=[...S.runs].reverse();return `${mr35Heading('최근 시뮬레이션','기존 시뮬레이터에서 실제 실행한 조건과 결과 스냅샷을 재확인합니다.')}
- ${rs.length?`<div class="mr35-meetings">${rs.slice(0,30).map(r=>`<article class="mr35-meeting"><div><span class="mr35-pill subtle">${E(r.version||'실행')}</span><time>${mr35Date(r.at)}</time></div><h3>${E(r.targetLabel||'시장')} · ${Number(r.horizon)||5}거래일</h3><p>원/달러 ${Number(r.conditions?.fx??0).toFixed(2)}% · 미국10Y ${Number(r.conditions?.rate??0)}%p · WTI ${Number(r.conditions?.oil??0)}% · VIX ${Number(r.conditions?.vix??0)}pt</p><div class="mr35-paths">${runSnapshot(r).paths.map(p=>`<span><small>${E(p.label)} 경로</small><strong>${Number(p.change)>=0?'+':''}${Number(p.change).toFixed(2)}%</strong></span>`).join('')}</div><p class="mr35-note">위 수치는 해당 실행의 UI 합성 예시 경로이며, 실시간 예측·확정 수익률이 아닙니다. 저장된 판본을 자동으로 덮어쓰지 않습니다.</p><button data-action="mr35-link-run" data-id="${E(r.id)}">실행 결과 상세 보기 ${mr35Icon('arrow')}</button></article>`).join('')}</div>`:`<div class="mr35-empty"><h3>아직 실행한 시뮬레이션이 없습니다</h3><p>시나리오 분석에서 조건을 설정하고 실행하면 이곳에 보관됩니다.</p></div>`}
+function mr35SimPanel(){const rs=[...S.runs].reverse();return `${mr35Heading('최근 시뮬레이션','저장한 분석 조건과 결과를 날짜별로 확인하세요.')}
+ ${rs.length?`<div class="mr35-meetings">${rs.slice(0,30).map(r=>`<article class="mr35-meeting"><div><time>${mr35Date(r.at)}</time></div><h3>${E(r.targetLabel||'시장')} · ${Number(r.horizon)||5}거래일</h3><p>원/달러 ${Number(r.conditions?.fx??0).toFixed(2)}% · 미국10Y ${Number(r.conditions?.rate??0)}%p · WTI ${Number(r.conditions?.oil??0)}% · VIX ${Number(r.conditions?.vix??0)}pt</p><div class="mr35-paths">${runSnapshot(r).paths.map(p=>`<span><small>${E(p.label)} 경로</small><strong>${Number(p.change)>=0?'+':''}${Number(p.change).toFixed(2)}%</strong></span>`).join('')}</div><p class="mr35-note">분석 당시의 조건과 결과가 보관됩니다.</p><button data-action="mr35-link-run" data-id="${E(r.id)}">실행 결과 상세 보기 ${mr35Icon('arrow')}</button></article>`).join('')}</div>`:`<div class="mr35-empty"><h3>아직 실행한 시뮬레이션이 없습니다</h3><p>시나리오 분석에서 조건을 설정하고 실행하면 이곳에 보관됩니다.</p></div>`}
  <div class="mr35-modal-actions"><button class="mr35-primary" data-action="mr35-to-sim">시뮬레이터로 이동 ${mr35Icon('arrow')}</button></div>`;}
 function mr35CloudPanel(){return `${mr35Heading('나의 클라우드','개인 문서와 이미지를 브라우저 내 로컬 저장소에 보관합니다. 서버 동기화는 지원하지 않습니다.')}
  <div class="mr35-upload-box"><input type="file" id="mr35-file-input" multiple accept=".pdf,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.doc,.docx,.xlsx,.pptx" hidden><button data-action="mr35-upload">${mr35Icon('upload')} 파일 추가하기</button><p>문서와 이미지 · 파일당 최대 15MB · 브라우저 IndexedDB 저장</p></div>
@@ -28907,7 +28909,7 @@ const p55Render=render;
 render=function(){p55Render();if(GX.phase==='login'){const field=document.querySelector('#gx-nickname');if(field){field.placeholder='최대 5글자 · 특수기호 사용 금지';field.value=P55.nickDraft??M48.nick;field.required=true;field.setAttribute('aria-required','true');field.setAttribute('aria-describedby','p49-name-help'+(P55.loginError?' p55-nick-error':''));const button=document.querySelector('.m48-login-card [data-gx=enter]');if(button)button.disabled=!p56ValidName(field.value);if(P55.loginError)field.insertAdjacentHTML('afterend','<small id="p55-nick-error" role="alert">'+E(P55.loginError)+'</small>');}}if(GX.phase!=='game')return;S.appVersion='6.0.0';const root=document.querySelector('.ui54');root?.classList.add('ui55');if(!root)return;
  if(P55.lastPanel&&['minutes','holdings'].includes(P55.lastPanel)&&!GX.panel)P55.active=null;P55.lastPanel=GX.panel;
  root.dataset.agentOpen=String(P55.active==='agent');root.querySelectorAll('.p41-main-tabs button').forEach(b=>{const key={sim:'agent',minutes:'minutes',holdings:'holdings'}[b.dataset.panel],active=P55.active===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
- const modal=root.querySelector('.mr35-modal-card');if(modal){modal.dataset.p55Kind=S.myroom.modal;modal.classList.add('p55-stationery');const caption=modal.querySelector('.mr35-modal-top p');if(caption)caption.textContent=({report:'보유종목과 저장한 분석 기록을 연결한 나의 보고서입니다.',minutes:'날짜별 회의와 AI 팀원의 의견을 서류함에서 확인하세요.',cloud:'개인 문서와 이미지를 이 브라우저에 보관합니다.',memo:'글과 그림을 함께 저장하고 날짜별로 다시 확인하세요.'})[S.myroom.modal]||caption.textContent;}
+ const modal=root.querySelector('.mr35-modal-card');if(modal){modal.dataset.p55Kind=S.myroom.modal;modal.classList.add('p55-stationery');const caption=modal.querySelector('.mr35-modal-top p');if(caption)caption.textContent=({report:'포트폴리오 보유 종목의 차트·뉴스·공시를 장마감 후 종합합니다.',minutes:'날짜별 회의와 AI 팀원의 의견을 서류함에서 확인하세요.',cloud:'개인 문서와 이미지를 이 브라우저에 보관합니다.',memo:'글과 그림을 함께 저장하고 날짜별로 다시 확인하세요.'})[S.myroom.modal]||caption.textContent;}
  if(GX.room==='myroom'){p55Slots();const team=root.querySelector('[data-tool=agent]');if(team){team.style.position='relative';team.insertAdjacentHTML('beforeend','<span class="p55-mini-team">'+['kim','shin','yoon','kang'].map(id=>'<img src="'+persona(id).avatar+'" alt="">').join('')+'</span>');}}
  const work=root.querySelector('.call-simulator');if(work)work.insertAdjacentHTML('afterbegin',p55CallControls());
 };
@@ -29206,7 +29208,7 @@ document.addEventListener('input',e=>{
  if(e.target.id==='p57-news-filter'){P57.news.query=e.target.value;p57PaintData();}
  if(e.target.id==='p57-faq-query'){P57.faqQuery=e.target.value;P57.answer=null;document.querySelector('.p57-faq-list').innerHTML=p57Questions();document.querySelector('.p57-faq-answer').innerHTML=p57Answer();}
 });
-document.addEventListener('change',e=>{if(e.target.id==='p57-news-publisher'){P57.news.publisher=e.target.value;p57PaintData();}if(e.target.id==='p57-news-company'){P57.news.company=e.target.value;P57.news.companyRows=[];P57.news.companyStatus='idle';P57.news.publisher='';p57PaintData();p57CompanyNewsRefresh();}if(e.target.id==='p57-stock-select')p57Choose(e.target.value);if(e.target.id==='p57-sort'){P57.sort=e.target.value;p57PaintData();}if(e.target.id==='p57-source'){P57.mode=e.target.value;P57.epoch++;P57.busy=false;P57.frozen=null;P57.market=P57.mode==='attachment'?A41.copy(GX_CONTENT57.snapshot):{status:'connecting',rows:[],source:'live'};p57PaintData();p57UpdateQuote();if(P57.mode==='live')p57Poll();}if(e.target.id==='p57-faq-category'){P57.category=e.target.value;P57.answer=null;document.querySelector('.p57-faq-list').innerHTML=p57Questions();document.querySelector('.p57-faq-answer').innerHTML=p57Answer();}});
+document.addEventListener('change',e=>{if(e.target.id==='p57-news-publisher'){wsClearSourceSelection('news');P57.news.publisher=e.target.value;p57PaintData();}if(e.target.id==='p57-news-company'){wsClearSourceSelection('news');P57.news.company=e.target.value;P57.news.companyRows=[];P57.news.companyStatus='idle';P57.news.publisher='';p57PaintData();p57CompanyNewsRefresh();}if(e.target.id==='p57-stock-select')p57Choose(e.target.value);if(e.target.id==='p57-sort'){P57.sort=e.target.value;p57PaintData();}if(e.target.id==='p57-source'){P57.mode=e.target.value;P57.epoch++;P57.busy=false;P57.frozen=null;P57.market=P57.mode==='attachment'?A41.copy(GX_CONTENT57.snapshot):{status:'connecting',rows:[],source:'live'};p57PaintData();p57UpdateQuote();if(P57.mode==='live')p57Poll();}if(e.target.id==='p57-faq-category'){P57.category=e.target.value;P57.answer=null;document.querySelector('.p57-faq-list').innerHTML=p57Questions();document.querySelector('.p57-faq-answer').innerHTML=p57Answer();}});
 document.addEventListener('input',e=>{const d=P57.document;if(e.target.id==='p57-doc-company-query'){d.companyQuery=e.target.value;d.companyStatus='';d.companies=[];p57PaintData();}if(e.target.id==='p57-doc-begin'){d.begin=e.target.value;d.page=1;}if(e.target.id==='p57-doc-end'){d.end=e.target.value;d.page=1;}if(e.target.id==='p57-doc-year')d.year=e.target.value;});
 document.addEventListener('change',e=>{const d=P57.document;if(e.target.id==='p57-doc-type'){d.publicationType=e.target.value;d.page=1;}if(e.target.id==='p57-doc-report-code')d.reportCode=e.target.value;if(e.target.id==='p57-doc-fs-div')d.fsDiv=e.target.value;if(e.target.id==='p57-doc-section'){d.statementSection=e.target.value;p57PaintData();}if(e.target.id==='p57-doc-bulk-report')d.bulkReportCode=e.target.value;});
 document.addEventListener('click',e=>{if(e.target.classList?.contains('fig-doc-modal-shade'))p57DocClose();},true);
@@ -29252,7 +29254,7 @@ const p58GX=gxAction;
 gxAction=function(action,el){P58.lastAction=action;if(action==='p58-guide'||action==='interact'&&el?.dataset.hotspot==='qa57'){P58.guideHoldUntil=performance.now()+10000;P58.guide.path=[];}if(action==='p58-guide')return gxUse(gxHotspots().find(h=>h.id==='qa57'));if(action==='p58-chat-dock'){GX.chat=false;GX.chatMin=false;P42.manualChat=false;return render();}if(action==='p58-personal-chat'){stopCallMedia();pauseDiscussion();P50.chatKey='scenario';GX.panel=null;S.tab='chat';S.sub='scenario';GX.chat=true;GX.chatMin=false;P51.outside=false;return render();}if(action==='mode-character')return;if(action==='logout')P58.arrival=null;return p58GX(action,el);};
 function p58ButtonIcons(root){const order={home:0,scenario:1,meeting:2,room:3,agent:4,minutes:5,holdings:6,settings:7,account:8,title:9,chat:10,document:11};for(const [key,i]of Object.entries(order)){root.querySelectorAll('.h53-button').forEach(b=>{const icon=b.querySelector('.h53-icon');if(!icon)return;const label=b.getAttribute('aria-label'),matches={home:'홈',scenario:'시나리오 분석',meeting:'회의실',room:'개인실',agent:'AI Agent',minutes:'회의록',holdings:'포트폴리오',settings:'설정',account:'내 정보',title:'타이틀',document:'문서 분석'};if(label===matches[key]){const image=document.createElement('img');image.className='p58-nav-icon';image.src=GX_ASSETS['hud58_'+i];image.alt='';icon.replaceWith(image);}});}}
 function p58Meeting(root){const feature=root.querySelector('.m48-computer');if(!feature)return;feature.querySelector('.gx-window-head h2').textContent='WHAT IF · 함께 분석';const toggle=feature.querySelector('[data-action=p56-settings]');if(toggle){toggle.innerHTML='<img class="p58-settings-icon" src="'+GX_ASSETS.hud58_7+'" alt=""> 실행 설정';toggle.setAttribute('aria-label','함께 분석 실행 설정');}const tray=document.createElement('div');tray.className='p58-meeting-tray';tray.setAttribute('aria-label','회의 장치와 참여 도구');const tools=feature.querySelector('.meeting-toolbar'),media=feature.querySelector('.p51-media-bar');if(tools){tools.querySelectorAll('[data-action=v33-camera],[data-action=v33-mic]').forEach(b=>b.remove());tray.append(tools);}if(media)tray.append(media);feature.querySelector('.gx-window-body')?.append(tray);const ownTile=feature.querySelector('.meeting-tile');feature.querySelectorAll('.meeting-tile').forEach((tile,i)=>{tile.setAttribute('tabindex','0');const ai=tile.querySelector('.m48-ai-photo,.ai-tile-photo'),name=tile.querySelector('.tile-name strong')?.textContent||'참가자',mic=ai?false:!!callUI.mic,camera=ai?true:!!callUI.camera;tile.insertAdjacentHTML('beforeend',`<div class="p58-video-hud" aria-label="${E(name)} · ${ai?'AI 아바타':camera?'카메라 켜짐':'카메라 꺼짐'} · ${mic?'마이크 켜짐':'마이크 꺼짐'} · ${navigator.onLine?'인터넷 연결':'오프라인'}">${p51Icon(mic?'mic':'mic_off')}${p51Icon(camera?'camera':'camera_off')}${p51Icon(navigator.onLine?'network':'network_off')}</div>`);});P58.chatObserver?.disconnect();if(GX.chat&&!GX.chatMin&&!S.modal&&!S.myroom.modal&&!GX.soundOpen){root.classList.add('p58-meeting-chat');const chat=root.querySelector('.gx-chat-window');if(chat){chat.inert=false;feature.inert=false;feature.setAttribute('aria-modal','false');if(!P42.manualChat)Object.assign(chat.style,{left:(innerWidth-Math.min(420,innerWidth*.38)-12)+'px',top:'48px',width:Math.min(420,innerWidth*.38)+'px',height:(innerHeight-96)+'px'});const sync=()=>root.style.setProperty('--p58-chat-space',Math.min(innerWidth*.65,chat.getBoundingClientRect().width)+28+'px');sync();P58.chatObserver=new ResizeObserver(sync);P58.chatObserver.observe(chat);}const grip=root.querySelector('.gx-chat-grip');if(grip){grip.insertAdjacentHTML('beforeend','<button data-gx="p58-chat-dock" class="p58-return-chat">회의 화면에 합치기</button>');grip.insertAdjacentHTML('beforeend','<button data-gx="p58-personal-chat" class="p58-return-chat">개인 AI 챗봇으로</button>');}}}
-function p58Private(root){const card=root.querySelector('.mr35-modal-card');if(!card)return;card.dataset.p58Kind=S.myroom.modal;card.querySelectorAll('.mr35-close,.v45-profile-close').forEach(b=>{b.innerHTML='x 닫기';b.setAttribute('aria-label','x 닫기');});if(S.myroom.modal==='minutes'){const title=card.querySelector('h2');if(title)title.textContent='문서함 · 회의 기록';}if(S.myroom.modal==='report'){const head=card.querySelector('.mr35-modal-top');head?.insertAdjacentHTML('afterend','<div class="p58-report-meta"><span>WHAT IF · PERSONAL RESEARCH REPORT</span><b>'+E(S.profile.name)+'의 분석 기록</b></div>');const body=document.createElement('div');body.className='p58-paper-content';for(const el of [...card.children])if(!el.matches('.mr35-modal-top,.p58-report-meta'))body.append(el);card.append(body);}}
+function p58Private(root){const card=root.querySelector('.mr35-modal-card');if(!card)return;card.dataset.p58Kind=S.myroom.modal;card.querySelectorAll('.mr35-close,.v45-profile-close').forEach(b=>{b.innerHTML='x 닫기';b.setAttribute('aria-label','x 닫기');});if(S.myroom.modal==='minutes'){const title=card.querySelector('h2');if(title)title.textContent='문서함 · 회의 기록';}if(S.myroom.modal==='report'&&!card.querySelector('.daily-report-toolbar')){const head=card.querySelector('.mr35-modal-top');head?.insertAdjacentHTML('afterend','<div class="p58-report-meta"><span>WHAT IF · PERSONAL RESEARCH REPORT</span><b>'+E(S.profile.name)+'의 분석 기록</b></div>');const body=document.createElement('div');body.className='p58-paper-content';for(const el of [...card.children])if(!el.matches('.mr35-modal-top,.p58-report-meta'))body.append(el);card.append(body);}}
 const p58Render=render;
 render=function(){p58Render();if(GX.phase!=='game')return;S.appVersion='6.0.0';const root=document.querySelector('.ui57');if(!root)return;root.classList.add('ui58');if(GX.room==='office'){S.myroom.paused=false;root.querySelectorAll('[data-gx=motion],[data-gx=expand-world]').forEach(b=>b.remove());}const field=root.querySelector('#p41-time');if(field&&GX.room==='office'){field.innerHTML=[['auto','자동'],['morning','아침'],['forenoon','오전'],['afternoon','오후'],['night','밤']].map(([v,l])=>`<option value="${v}">${l}</option>`).join('');field.insertAdjacentHTML('afterend','<small class="p58-time-note"></small>');}p56Clock();const shortcut=root.querySelector('[data-gx=p57-scenario-shortcut] span');if(shortcut)shortcut.innerHTML='시나리오<br>분석';p58ButtonIcons(root);const section=root.querySelector('.p57-scenario');if(section){const details=section.querySelector('.p57-result-details'),center=section.querySelector('.p57-center');if(details&&center){center.append(details);const id=currentRun()?.id;if(id!==P58.result){P58.resultOpen=true;P58.result=id;}details.open=P58.resultOpen!==false;}const review=section.querySelector('[data-gx=p50-review]');if(review){review.classList.add('p58-review');review.innerHTML=h53Icon('chat')+'<span>AI와 의견 나누기</span>';}}const guide=root.querySelector('.gx-stage');if(guide&&GX.room==='office'){guide.insertAdjacentHTML('beforeend','<button class="p58-guide-hit" data-gx="p58-guide" data-glow="guide58" aria-label="QA 안내원 대화하기"></button>');}if(GX.room==='myroom'){const b=root.querySelector('[data-tool=minutes]');if(b)b.innerHTML='<img class="p55-slot-art p58-archive-icon" src="'+GX_ASSETS.hud58_11+'" alt="문서함"><span>문서함</span>';}root.querySelectorAll('[data-gx=p50-review]').forEach(b=>{b.classList.add('p58-review');b.innerHTML=h53Icon('chat')+'<span>AI와 의견 나누기</span>';});p58Private(root);p58Meeting(root);};
 WHATIF_QA.polish58=()=>({manualTime:P58.manualTime,boundary:P58.boundary,background:gxBackground(),arrival:!!P58.arrival,guide:{x:P58.guide.x,y:P58.guide.y,walking:P58.guide.walking},offset:V45.offset,mode:S.mode,lastAction:P58.lastAction});
@@ -29544,7 +29546,7 @@ gxAction=function(action,el){
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-doc-download'){const d=P57.document;return p57DocDownload('original',d.modal?.rcept_no);}
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-doc-xbrl-download'){const code=document.getElementById('p57-doc-bulk-report')?.value||'11011';return p57DocDownload('xbrl',el.dataset.receipt,code);}
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-doc-finance-csv')return p57DocCSV();
- if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-mode'){const mode=el.dataset.mode;if(['all','politics','economy','society','company'].includes(mode)){P57.news.mode=mode;P57.news.publisher='';if(mode==='company'&&!P57.news.company)P57.news.company=S.stock;p57PaintData();if(mode==='company'&&P57.news.companyStatus==='idle')p57CompanyNewsRefresh();}return;}
+ if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-mode'){const mode=el.dataset.mode;if(['all','politics','economy','society','company'].includes(mode)){if(P57.news.mode!==mode)wsClearSourceSelection('news');P57.news.mode=mode;P57.news.publisher='';if(mode==='company'&&!P57.news.company)P57.news.company=S.stock;p57PaintData();if(mode==='company'&&P57.news.companyStatus==='idle')p57CompanyNewsRefresh();}return;}
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-refresh')return P57.news.mode==='company'?p57CompanyNewsRefresh():p57NewsRefresh();
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-company-refresh')return p57CompanyNewsRefresh();
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-select')return p57NewsToggle(el.dataset.id);
@@ -30574,12 +30576,13 @@ function wsVisibleSource(source,key=wsContext()){return key==='scenario'?source.
 function wsVisibleMessages(){return (S.chats.scenario||[]).filter(m=>m.kind!=='demo'&&(m.workspaceTab||'scenario')===wsContext());}
 function wsVisibleStatus(){return p62AgentStatus(wsRunForTab());}
 const wsRoles=()=>window.whatIfScenarioQuestionTargets(S.selectedRoles);
-function wsAdd(source){if(W65.sources.some(x=>x.kind===source.kind&&x.id===source.id))return;if(W65.sources.length>=8)return gxToast('근거는 최대 8개까지 선택할 수 있습니다.');W65.sources.push({...source,status:'선택됨 · 새 토론에서 반영'});persist();}
+function wsAdd(source){if(W65.sources.some(x=>x.kind===source.kind&&x.id===source.id))return;if(W65.sources.filter(x=>x.kind===source.kind).length>=8)return gxToast('자료는 종류별로 최대 8개까지 선택할 수 있습니다.');W65.sources.push({...source,status:'선택됨 · 새 토론에서 반영'});persist();}
+function wsClearSourceSelection(kind){W65.sources=W65.sources.filter(x=>x.kind!==kind);if(kind==='news')P57.news.basket=[];if(kind==='document')P57.document.autoReceipt=null;persist();}
 function wsSelection(key=wsContext()){return W65.sources.filter(source=>wsVisibleSource(source,key)).map(({kind,id,query='',category='economy'})=>({kind,id,query,category}));}
 const wsNewsToggle=p57NewsToggle;
 p57NewsToggle=function(id){
  const previous=P57.news.basket.some(row=>row.id===id);
- if(!previous&&W65.sources.length>=8)return gxToast('근거는 최대 8개까지 선택할 수 있습니다.');
+ if(!previous&&W65.sources.filter(x=>x.kind==='news').length>=8)return gxToast('분석할 기사는 한 번에 최대 8건까지 선택할 수 있습니다.');
  wsNewsToggle(id);
  const row=P57.news.basket.find(x=>x.id===id);
  if(row)wsAdd({kind:'news',id:row.url,title:row.title,query:row.sourceQuery||'',category:row.category==='company'?'company':(['politics','economy','society'].includes(row.category)?row.category:'company')});
@@ -30859,6 +30862,7 @@ function selectScenarioTab(key,origin){
  }
  const changed=(W65.tool||'scenario')!==key||(key!=='market'&&wsContext()!==key);
  if(changed){
+  wsClearSourceSelection('news');wsClearSourceSelection('document');
   W65.tool=key==='scenario'?null:key;
   if(key!=='market')W65.chatTab=key;
   W65.discussionOpen=false;
@@ -31100,7 +31104,7 @@ function officeActorSpot(actor){
   name:'대화하기',kind:guide?'qa57':'persona',x:actor.x+59,y:actor.y-50,stand:[actor.x,actor.y]};
 }
 function officeDistance(spot){
- const [x,y]=spot.actor?spot.stand:spot.id==='sim'&&GX.room==='office'?[748,157]:[spot.x,spot.y];
+ const [x,y]=spot.actor?spot.stand:spot.id==='sim'&&GX.room==='office'?[748,157]:(spot.stand||[spot.x,spot.y]);
  return Math.hypot(GX.player.x-x,GX.player.y-y);
 }
 gxHotspots=function(){
@@ -31110,6 +31114,7 @@ gxHotspots=function(){
   if(guide>=0)spots.splice(guide,1,officeActorSpot(P58.guide));
   for(const actor of GX.npcs)spots.push(officeActorSpot(actor));
  }
+ if(GX.room==='office')spots.push({id:'regime',x:520,y:350,stand:[520,480],name:'시나리오 국면',kind:'regime'});
  return spots.sort((first,second)=>officeDistance(first)-officeDistance(second));
 };
 gxNear=function(spot){
@@ -31127,6 +31132,7 @@ function officePerform(spot){
  if(!spot||officeBlocked()||!gxNear(spot))return;
  officeInteraction.pending=null;
  GX.path=[];GX.keys.clear();
+ if(spot.id==='regime')return beforeOfficeAction('market-regime-shortcut',document.createElement('button'));
  if(spot.id==='sim'){officeInteraction.flashUntil=performance.now()+650;return p59OpenScenario();}
  if(spot.kind==='persona'){
   const target=document.createElement('button');target.dataset.persona=spot.actor;
@@ -31243,6 +31249,11 @@ for(const run of [...(S.runs||[]),...(W65.researchRun?[W65.researchRun]:[]),...[
  run.azureAwaitingQuestion=false;
  if(run.debateId&&(run.azureStatus==='debating'||Object.keys(run.azureQuestions||{}).length))p62Poll(run);
 }
+for(const gender of ['male','female'])for(const period of ['morning','forenoon','afternoon','night'])GX_ASSETS['myroom_'+gender+'_'+period]='assets/myroom-time/'+gender+'-'+period+'.webp';
+const dailyOldBackground=gxBackground;gxBackground=function(){return GX.room==='myroom'?'myroom_'+(GX.playerKind==='female'?'female':'male')+'_'+p56Period():dailyOldBackground();};
+const dailyReports=window.installWhatIfDailyReports({state:S,gx:GX,heading:mr35Heading,esc:E,render:()=>render()});
+mr35ReportPanel=dailyReports.panel;
+let dailyPreviousPanel=GX.panel;const dailyOldRender=render;render=function(){if(dailyPreviousPanel==='sim'&&GX.panel!=='sim'){wsClearSourceSelection('news');wsClearSourceSelection('document');}dailyPreviousPanel=GX.panel;dailyOldRender();dailyReports.mount();};
 render();
 
 setInterval(()=>{if(S.screen==='agent'&&S.tab==='chat'&&S.sub==='scenario'&&S.mode==='character'&&!S.modal&&!document.hidden&&!S.preferences.reducedMotion)syncCharacterRoom(true);},4500);

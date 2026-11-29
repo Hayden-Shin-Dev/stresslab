@@ -1,0 +1,16 @@
+{
+  "tool": "built-in image_gen",
+  "mode": "edit",
+  "use_case": "lighting-weather",
+  "invariants": "Use the supplied existing personal room as the edit target. Preserve pixel-art style, 16:9 framing, room walls, bed, desk, furniture positions and open navigation floor. No characters, no text and no GUI. Modify only the outdoor window scene and believable indoor light; small desktop items may vary.",
+  "variants": {
+    "morning": "07:00–09:59 KST. Early morning warm low sunlight through the existing windows, soft golden rays and a waking Seoul city.",
+    "forenoon": "10:00–11:59 KST. Clear bright late-morning sky, crisp natural daylight through the existing windows.",
+    "afternoon": "12:00–19:59 KST. Warm afternoon sunlight with longer window shadows and a golden city view.",
+    "night": "20:00–06:59 KST. Dark blue night sky, lit city windows, existing warm desk and bedside lamps. Keep paths readable."
+  },
+  "targets": {
+    "male": "../myroom.png",
+    "female": "../myroom_female.png"
+  }
+}

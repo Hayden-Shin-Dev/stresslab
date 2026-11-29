@@ -1,0 +1,90 @@
+{
+  "generator": "built-in image_gen",
+  "edit_targets": [
+    "../myroom.png",
+    "../myroom_female.png"
+  ],
+  "constraints": "Preserve room layout, bed, desk and navigation floor. Change window view and lighting.",
+  "assets": [
+    {
+      "gender": "male",
+      "time": "morning",
+      "file": "male-morning.webp",
+      "sha256": "5c0d078766b78f5fdb08d5c38bd2ce61ade01080f6918154941ca6ee6219cc59",
+      "dimensions": [
+        1672,
+        941
+      ]
+    },
+    {
+      "gender": "male",
+      "time": "forenoon",
+      "file": "male-forenoon.webp",
+      "sha256": "803434dea757d6e77db0b5d506aca66119168ff3a69f9c5659986cc6dfec91f8",
+      "dimensions": [
+        1672,
+        941
+      ]
+    },
+    {
+      "gender": "male",
+      "time": "afternoon",
+      "file": "male-afternoon.webp",
+      "sha256": "e5ca2559730be80820ecac1841963af2b1e07419180602c265084335a6bcdbb8",
+      "dimensions": [
+        1672,
+        941
+      ]
+    },
+    {
+      "gender": "male",
+      "time": "night",
+      "file": "male-night.webp",
+      "sha256": "4b95627f10a573f2b957247a2888d984ddf6a5002ab00be6b1e2c6d5e2d33df5",
+      "dimensions": [
+        1672,
+        941
+      ]
+    },
+    {
+      "gender": "female",
+      "time": "morning",
+      "file": "female-morning.webp",
+      "sha256": "5318f58d6b3bb755e314b27dd93ce244250134639bec25fd19f07d4f284eebc6",
+      "dimensions": [
+        1672,
+        941
+      ]
+    },
+    {
+      "gender": "female",
+      "time": "forenoon",
+      "file": "female-forenoon.webp",
+      "sha256": "c6e33cbe4fd70584be56bd356660260993ca9404b5288d3eac46cefaef6e1aa3",
+      "dimensions": [
+        1671,
+        941
+      ]
+    },
+    {
+      "gender": "female",
+      "time": "afternoon",
+      "file": "female-afternoon.webp",
+      "sha256": "f442da085797873573bddb3bc96f03bcd6f1cb99836d4077c3ac4eda9fffb995",
+      "dimensions": [
+        1672,
+        941
+      ]
+    },
+    {
+      "gender": "female",
+      "time": "night",
+      "file": "female-night.webp",
+      "sha256": "0730490f1819f087ef43f15a435162750b6a25d268ddf8619a08cf7de3b95fc5",
+      "dimensions": [
+        1672,
+        941
+      ]
+    }
+  ]
+}
