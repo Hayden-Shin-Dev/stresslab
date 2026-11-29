@@ -2270,3 +2270,19 @@ html body .ws-scenario-overlay .fig-stress-overlay-svg .fig-history-ohlc.is-curs
   html body .scenario-source-panel .scenario-live-observations > :is(.fig-live-market-head,.fig-live-market-foot,.fig-live-market-scope) { flex: 0 0 auto; }
   html body .scenario-source-panel .scenario-live-observations [data-live-scroll] { flex: 1 1 0; min-height: 0; height: auto; max-height: none; overflow: auto; }
 }
+
+/* The AI participant close mark stays centered in its square hit target. */
+#app .ui59 .meeting-tile .tile-remove::before,
+#app .ui59 .meeting-tile .tile-remove::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 13px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+}
+#app .ui59 .meeting-tile .tile-remove::after { transform: translate(-50%, -50%) rotate(-45deg); }
