@@ -28,15 +28,35 @@ def test_api_passes_selection(env):
 
 
 def test_news_resolves_from_server_not_browser(monkeypatch):
+    import article_body
     import news_feed
+    import selected_evidence
+    feed_url = "https://news.google.com/rss/articles/a"
+    publisher_url = "https://publisher.example.com/news/123"
+    opened = []
     async def latest(topic):
-        return {'articles':[{'url':'https://news.google.com/rss/articles/a','title':'서버 제목','publisher':'언론사','publishedAt':'2026-11-23'}]}
-    monkeypatch.setattr(news_feed,'latest',latest)
-    result=run(resolve([c.SourceSelection(kind='news',id='https://news.google.com/rss/articles/a')],None))[0]
-    assert result['status']=='ready' and result['title']=='서버 제목'
-    assert result['content_status']=='headline_only'
-    rejected=run(resolve([c.SourceSelection(kind='news',id='http://127.0.0.1/secret')],None))[0]
-    assert rejected['status']=='unavailable'
+        return {"articles": [{"url": feed_url, "title": "서버 제목"}]}
+    def read(url):
+        opened.append(url)
+        return publisher_url, "기사 원문 문장"
+    monkeypatch.setattr(news_feed, "latest", latest)
+    monkeypatch.setattr(article_body, "read_article", read)
+    result = run(resolve([c.SourceSelection(kind="news", id=feed_url)], None))[0]
+    assert result["status"] == "ready" and result["content_status"] == "article"
+    assert result["url"] == publisher_url and "기사 원문 문장" in result["excerpt"]
+    rejected = run(resolve([c.SourceSelection(kind="news", id="http://127.0.0.1/secret")], None))[0]
+    assert rejected["status"] == "unavailable" and opened == [feed_url]
+
+    def inaccessible(url):
+        raise ValueError("기사 원문을 읽지 못했습니다.")
+    monkeypatch.setattr(article_body, "read_article", inaccessible)
+    cached = run(resolve([c.SourceSelection(kind="news", id=feed_url)], None))[0]
+    assert cached == result and opened == [feed_url]
+    expired = selected_evidence.monotonic() + 181
+    monkeypatch.setattr(selected_evidence, "monotonic", lambda: expired)
+    blocked = run(resolve([c.SourceSelection(kind="news", id=feed_url)], None))[0]
+    assert blocked["status"] == "unavailable" and 'excerpt' not in blocked
+    assert '원문' in blocked['reason']
 
 
 def test_market_snapshot_must_match():
@@ -57,12 +77,19 @@ def test_selected_evidence_is_frozen(monkeypatch):
     calls=[]
     async def resolver(selections,snapshot):
         calls.append(1)
-        return [{'kind':'news','id':'article','status':'ready','title':'제목','url':'https://example.com','excerpt':'제목만 수집'}]
+        return [{'kind':'news','id':'article','status':'ready','title':'기사 제목','url':'https://example.com',
+                 'content_status':'article','excerpt':'원문 본문.\n제목에 없는 기사 본문의 핵심 사실입니다.'}]
     monkeypatch.setattr(selected_evidence,'resolve',resolver)
     orch,store,sender=make()
     req=start_req()
     run(orch.handle(req))
     bundle=next(iter(store.bundles.values()))
     assert bundle['selected_sources'][0]['source_id'] in {s['id'] for s in bundle['S_sources']}
+    for role in c.ROLES:
+        inputs=[data for name,data in orch.llm.calls if name == 'persona_'+role]
+        assert inputs and all(any('제목에 없는 기사 본문의 핵심 사실' in source['excerpt']
+                                 for source in data['S_sources']) for data in inputs)
+    moderator=[data for name,data in orch.llm.calls if name == 'debate_summary']
+    assert moderator and '제목에 없는 기사 본문의 핵심 사실' in moderator[0]['selected_source_text'][0]['excerpt']
     run(orch.handle(req))
     assert len(calls)==1

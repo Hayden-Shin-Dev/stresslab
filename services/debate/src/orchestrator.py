@@ -17,6 +17,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
@@ -29,6 +30,7 @@ from news import NoNews
 from sources import NotFound
 
 log = logging.getLogger("debate.orchestrator")
+_SOURCE_REVIEW = "selected-source-review"
 
 
 class TransientError(Exception):
@@ -80,9 +82,15 @@ class Orchestrator:
         except NotFound as e:
             await self._fail(d["debate_id"], f"근거 없음: {e}")
             return
+        source_status = bundle.get("selected_sources", [])
+        if (source_status and all(source["kind"] in ("news", "document") for source in source_status)
+                and not any(source["status"] == "ready" for source in source_status)):
+            await self._fail(d["debate_id"], "선택한 원문을 읽지 못했습니다. 다른 자료를 선택해 주세요.")
+            return
         await self.store.update_debate(d["debate_id"], status="running")
 
-        await self._meeting(d, bundle, final_attempt)
+        if not (req.prepare_only and req.trigger == "user"):
+            await self._meeting(d, bundle, final_attempt)
 
         msgs = await self.store.list_messages(d["debate_id"])
         await self.store.update_debate(d["debate_id"], status="completed")
@@ -94,32 +102,40 @@ class Orchestrator:
     async def _bundle(self, d, selections=()) -> dict:
         if d.get("evidence_bundle_id"):
             return await self.store.get_bundle(d["evidence_bundle_id"])
-        try:
-            run = await self.stress.get_run(d["run_id"])
-            if "market_snapshot" in run and not d.get("snapshot_id"):
-                # 웹 분석 결과: 분석할 때 본 장중 스냅샷을 그대로 씀(없으면 장중 근거 없이 진행)
-                run = dict(run)
-                snap = run.pop("market_snapshot")
-                if snap is None and d["trigger"] == "scheduled":
-                    # 정시 회의용 하루 결과(s-...)는 장중 스냅샷 없이 저장됩니다. 회의 시각의 최신 장중 상태를 씁니다.
-                    snap = await self.market.get_snapshot(None)
-            else:
-                snap = await self.market.get_snapshot(d.get("snapshot_id"))
-        except NotFound:
-            raise
-        except Exception as e:
-            raise TransientError(f"근거 조회 실패: {type(e).__name__}") from e
-        # 공시·뉴스는 동시에 조회하고, 실패해도 토론을 막지 않습니다(각 소스가 오류를 상태로 돌려줌).
-        now = self.now()
-        disc, nws = await asyncio.gather(self.disclosures.recent(ev.bundle_assets(run), now),
-                                         self.news.recent(ev.bundle_asset_names(run), now), return_exceptions=True)
-        if isinstance(disc, BaseException):
-            log.error("공시 조회 중 예외, 공시 없이 진행: %r", disc)
-            disc = {"status": "failed", "window": None, "items": [], "errors": [type(disc).__name__]}
-        if isinstance(nws, BaseException):
-            log.error("뉴스 조회 중 예외, 뉴스 없이 진행: %r", nws)
-            nws = {"status": "failed", "window": None, "items": [], "errors": [type(nws).__name__]}
         from selected_evidence import resolve
+        # A News/Document discussion uses the API's default run only as a routing value.
+        reviewing_sources = (d["trigger"] == "user" and not d.get("snapshot_id") and selections
+                             and d["run_id"] == os.environ.get("DEFAULT_RUN_ID", "stress_run")
+                             and all(item.kind in ("news", "document") for item in selections))
+        if reviewing_sources:
+            run = {"run_id": _SOURCE_REVIEW}
+            snap, disc, nws = None, None, None
+        else:
+            try:
+                run = await self.stress.get_run(d["run_id"])
+                if "market_snapshot" in run and not d.get("snapshot_id"):
+                    # 웹 분석 결과: 분석할 때 본 장중 스냅샷을 그대로 씀(없으면 장중 근거 없이 진행)
+                    run = dict(run)
+                    snap = run.pop("market_snapshot")
+                    if snap is None and d["trigger"] == "scheduled":
+                        # 정시 회의용 하루 결과(s-...)는 장중 스냅샷 없이 저장됩니다. 회의 시각의 최신 장중 상태를 씁니다.
+                        snap = await self.market.get_snapshot(None)
+                else:
+                    snap = await self.market.get_snapshot(d.get("snapshot_id"))
+            except NotFound:
+                raise
+            except Exception as e:
+                raise TransientError(f"근거 조회 실패: {type(e).__name__}") from e
+            # 공시·뉴스는 동시에 조회하고, 실패해도 토론을 막지 않습니다(각 소스가 오류를 상태로 돌려줌).
+            now = self.now()
+            disc, nws = await asyncio.gather(self.disclosures.recent(ev.bundle_assets(run), now),
+                                             self.news.recent(ev.bundle_asset_names(run), now), return_exceptions=True)
+            if isinstance(disc, BaseException):
+                log.error("공시 조회 중 예외, 공시 없이 진행: %r", disc)
+                disc = {"status": "failed", "window": None, "items": [], "errors": [type(disc).__name__]}
+            if isinstance(nws, BaseException):
+                log.error("뉴스 조회 중 예외, 뉴스 없이 진행: %r", nws)
+                nws = {"status": "failed", "window": None, "items": [], "errors": [type(nws).__name__]}
         selected = await resolve(selections, snap)
         bundle = ev.build_bundle(d["debate_id"], run, snap, disc, nws, selected)
         await self.store.save_bundle(bundle)
@@ -130,7 +146,9 @@ class Orchestrator:
             "evidence_bundle_id": bundle["evidence_bundle_id"], "state_date": bundle["state_date"],
             "agenda": _agenda(bundle),
             "selected_sources": bundle.get("selected_sources", []),
-            "sources": [{"source_id": x["id"], "title": x["title"], "url": x["source_uri"], "excerpt": x["excerpt"], "kind": x.get("kind")} for x in bundle["S_sources"]],
+            "sources": [{"source_id": x["id"], "title": x["title"], "url": x["source_uri"],
+                         "excerpt": x["excerpt"][:240] if x.get("kind") == "selected_news" else x["excerpt"],
+                         "kind": x.get("kind")} for x in bundle["S_sources"]],
             # 화면의 근거 태그용: 발언의 structured_source_ids(D…)를 이름·값·단위로 보여줌
             "d_public": [{"id": x["id"], "label": x.get("label"), "value": x["value"], "unit": x.get("unit"),
                           "asset_name": x.get("asset_name"), "as_of": x.get("as_of"), "quality": x.get("quality")}
@@ -224,7 +242,7 @@ class Orchestrator:
     async def _question(self, req, final_attempt):
         d = await self.store.get_debate(req.debate_id)
         q = req.question
-        if not d.get("evidence_bundle_id") or q is None:
+        if d["status"] == "failed" or not d.get("evidence_bundle_id") or q is None:
             for role in (q.target_roles if q else []):
                 await self.store.add_event(d["debate_id"], f"{req.request_id}:{role}:not_ready", "message.failed",
                                            {"role": role, "question_id": q.question_id, "reason": "debate_not_ready"})
@@ -259,9 +277,31 @@ class Orchestrator:
                     continue
                 res = (self._failed_msg(d, round_id, phase, call, f"{type(res).__name__}: {str(res)[:200]}"), True)
             msg, is_new = res
+            scope_notice = (phase == "USER_ANSWER" and msg["status"] == "published"
+                            and msg["output"].get("intent") == "unsupported"
+                            and msg["output"].get("display_text") in ("", validate.SCOPE_NOTICE))
+            if scope_notice:
+                # Retain each validated decision for retries/audit without four public refusals.
+                if is_new:
+                    msg = {**msg, "output": {**msg["output"], "summary_text": "", "display_text": "", "tts_text": ""}}
+                    await self.store.save_message(msg, "message.created", {
+                        "message_id": msg["message_id"], "role": msg["role"],
+                        "phase": phase, "question_id": msg["question_id"], "silent": True, "scope_notice": True})
+                by_role[call["role"]] = msg
+                continue
             if is_new:
                 await self._save(msg)
             by_role[call["role"]] = msg
+        if phase == "USER_ANSWER" and not transient and not any(
+                msg["status"] == "published" and msg["output"].get("intent") != "unsupported"
+                and not is_silent(msg["output"]) for msg in by_role.values()) and any(
+                msg["status"] == "published" and msg["output"].get("intent") == "unsupported"
+                and msg["output"].get("display_text") in ("", validate.SCOPE_NOTICE) for msg in by_role.values()):
+            question_id = calls[0]["question_id"]
+            await self.store.add_event(d["debate_id"], f"{d['debate_id']}:{question_id}:scope",
+                                       "debate.guidance", {"role": "moderator", "question_id": question_id,
+                                                           "display_text": validate.SCOPE_NOTICE})
+            await self.publisher.flush(d["debate_id"])
         if transient:   # 성공한 발언은 저장됐으니, 재배달 때 나머지만 다시 만듭니다.
             raise transient
         return by_role
@@ -321,6 +361,9 @@ class Orchestrator:
         summary_input = {
             "debate_id": d["debate_id"], "scenario": shocks, "mode": mode, "can_continue": mode == "checkpoint",
             "agenda": agenda or _agenda(bundle),
+            "selected_source_text": [{key: source[key] for key in ("id", "title", "excerpt", "source_uri")}
+                                     for source in bundle["S_sources"]
+                                     if source.get("kind") in ("selected_news", "selected_document")],
             "failed_roles": sorted({m["role"] for m in msgs if m["status"] == "failed"}),
             "silent_roles": sorted({m["role"] for m in msgs if m["status"] == "published" and is_silent(m["output"])}),
             "messages": [{**_turn_history(m), "phase": m["phase"],
@@ -394,7 +437,9 @@ _SHOCK_NAMES = {"scenario_shock_usdkrw": "원/달러 환율", "scenario_shock_us
 
 
 def _agenda(bundle) -> str:
-    """사회자가 던지는 안건 문장 (근거 묶음의 시나리오 충격으로 만듦)."""
+    """사회자가 근거에 맞는 토론 안건을 제시합니다."""
+    if bundle["run_id"] == _SOURCE_REVIEW:
+        return "선택한 기사와 공시 원문에서 확인한 사실과 근거의 한계를 정리해 주세요."
     parts = []
     for x in bundle["D_sources"]:
         if x["metric_id"] in _SHOCK_NAMES and isinstance(x.get("value"), (int, float)) and x["value"]:

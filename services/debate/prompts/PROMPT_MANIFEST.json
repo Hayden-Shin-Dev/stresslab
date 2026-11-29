@@ -1,0 +1,26 @@
+{
+  "version": "V1.6-r13",
+  "based_on": "prompts-V1.6-r12.zip",
+  "source_sha256": "f725030145b594f203ac6a6b6e6b3c51e9a048d5951b0a9966186efc37ad9551",
+  "prompt_version": "p-6d4ed11d894c",
+  "active": [
+    "roles/macro.md",
+    "roles/market.md",
+    "roles/risk.md",
+    "roles/portfolio.md",
+    "moderator.md"
+  ],
+  "supplementary": [
+    "runtime_fallback/one_call_system.txt",
+    "reference/news_review_system.md"
+  ],
+  "files": {
+    "roles/macro.md": "01c235add5e84355bb8a38e33213983664aa2326ba9d4d608f3857ecd631df22",
+    "roles/market.md": "bf0000fac1c5a7d00a749361832d7a63c960f9c98eccabf4ccbefc7068d2704b",
+    "roles/risk.md": "f781b666b12e1a35a308673bf6073c26c95646a0d353c57118324e32a4567a20",
+    "roles/portfolio.md": "08d8e6bea186d03ccf43e92afef23b91b4a731767de1cde9b6504f4d699844f5",
+    "moderator.md": "c96d04a2645200d22dbce39595eae125cc9f9ad03b454391ac39eb7d4444f445",
+    "runtime_fallback/one_call_system.txt": "5043c9968f62cc164fcd40f35b852b0f822b6e16e4abce72524e6956c982edee",
+    "reference/news_review_system.md": "501681418765519f67ee496c780bfd9182ca5df845b495551bd04bc99c8d1482"
+  }
+}

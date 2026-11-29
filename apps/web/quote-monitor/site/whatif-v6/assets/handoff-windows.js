@@ -10,7 +10,7 @@ window.installWhatIfWindows=function(a){
     const width=clamp(v.width||520,Math.min(300,maxWidth),maxWidth),height=clamp(v.height||720,Math.min(250,maxHeight),maxHeight);
     return {x:clamp(v.x,margin,innerWidth-width-margin),y:clamp(v.y,margin,maxHeight+margin-height),width,height};
   }
-  const titles={agent:'뿌꾸 · AI 챗봇',result:'결과 분석',portfolio:'나의 포트폴리오'};
+  const titles={agent:'뿌꾸 AI 챗봇',result:'결과 분석',portfolio:'시나리오 분석 결과'};
   const icons={
     '이동 창':'<path d="M14 3h7v7M21 3 10 14M10 5H4v15h15v-6"/>',
     '돌아오기':'<path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/>',
@@ -190,7 +190,7 @@ window.installWhatIfWindows=function(a){
         event.preventDefault();target.click();
         if(document.querySelector('dialog[open],.fig-doc-modal,.fig-asset-modal-layer'))window.focus();
       }else if(type==='toggle'){if(el.tagName==='DETAILS'){target.open=el.open;target.dispatchEvent(new Event('toggle'));}}
-      else if(type==='keydown'){if(!['Enter','Escape','ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;const e=new KeyboardEvent('keydown',{key:event.key,shiftKey:event.shiftKey,bubbles:true,cancelable:true});target.dispatchEvent(e);if(e.defaultPrevented)event.preventDefault();}
+      else if(type==='keydown'){if(event.isComposing||event.keyCode===229||!['Enter','Escape','ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;const e=new KeyboardEvent('keydown',{key:event.key,shiftKey:event.shiftKey,bubbles:true,cancelable:true});target.dispatchEvent(e);if(e.defaultPrevented)event.preventDefault();}
       else{if('value' in target)target.value=el.value;if('checked' in target)target.checked=el.checked;target.dispatchEvent(new Event(type,{bubbles:true}));}
     },true);
     pop.addEventListener('resize',()=>{if(id==='agent'&&view.firstElementChild)applyChatSplit(view.firstElementChild);});
@@ -204,18 +204,27 @@ window.installWhatIfWindows=function(a){
   function syncPopup(p){
     if(!p.popup||p.popup.closed||!p.node||splitting)return;
     const d=p.popup.document,view=d.querySelector('main');if(!view)return;
-    const focused=d.activeElement,key=focused?.dataset.windowSlot,tag=focused?.tagName,caret=focused?.selectionStart;
+    const focused=d.activeElement,key=focused?.dataset.windowSlot,tag=focused?.tagName;
+    const selection=[focused?.selectionStart,focused?.selectionEnd,focused?.selectionDirection];
     const rootScroll={top:view.firstElementChild?.scrollTop||0,left:view.firstElementChild?.scrollLeft||0};
     const scrolls=[...view.querySelectorAll('[data-window-slot]')].filter(x=>x.scrollTop||x.scrollLeft).map(x=>[x.dataset.windowSlot,x.scrollTop,x.scrollLeft]);
-    // Old mirrored controls cannot address a newly rendered unrelated control.
+    const previousMessages=view.querySelector('.fig-chat-messages');
+    const followsChat=previousMessages&&previousMessages.scrollHeight-previousMessages.scrollTop-previousMessages.clientHeight<2;
+    const chatFields=p.id==='agent'?new Map([
+      ...['.fig-chat-messages','.fig-chat-compose textarea','.fig-chat-compose button'].map(selector=>[p.node.querySelector(selector),selector]),
+      ...[...p.node.querySelectorAll('.ws-quick-questions button')].map((button,index)=>[button,'quick-'+index])
+    ]):new Map();
+    // Slots for persistent controls must stay stable when new message markup is inserted above them.
     const revision=crypto.randomUUID();
-    p.node.querySelectorAll('*').forEach((x,i)=>{x.dataset.windowSlot=String(i);x.dataset.windowBridge=revision+'-'+i;});
+    p.node.querySelectorAll('*').forEach((x,i)=>{x.dataset.windowSlot=chatFields.get(x)||String(i);x.dataset.windowBridge=revision+'-'+i;});
     const copy=p.node.cloneNode(true);copy.classList.remove('handoff-hidden-view');copy.querySelectorAll('.handoff-window-bar').forEach(x=>{if(p.id!=='agent')x.remove();});
     for(const field of p.node.querySelectorAll('input,select,textarea')){const twin=copy.querySelector('[data-window-bridge="'+field.dataset.windowBridge+'"]');if(twin){twin.value=field.value;twin.checked=field.checked;}}
     view.replaceChildren(copy);
     copy.scrollTop=rootScroll.top;copy.scrollLeft=rootScroll.left;
     for(const [id,top,left] of scrolls){const el=view.querySelector('[data-window-slot="'+id+'"]');if(el){el.scrollTop=top;el.scrollLeft=left;}}
-    const next=key&&view.querySelector('[data-window-slot="'+key+'"]');if(next&&next.tagName===tag){next.focus({preventScroll:true});if(caret!=null&&next.setSelectionRange)try{next.setSelectionRange(caret,caret);}catch{}}
+    const messages=copy.querySelector('.fig-chat-messages');
+    if(followsChat&&messages)messages.scrollTop=messages.scrollHeight;
+    const next=key&&view.querySelector('[data-window-slot="'+key+'"]');if(next&&next.tagName===tag){next.focus({preventScroll:true});if(selection[0]!=null&&next.setSelectionRange)next.setSelectionRange(...selection);}
   }
   function beforeRender(){
     // Live data can refresh while a pointer owns the title/resize handle. Keep
@@ -233,6 +242,15 @@ window.installWhatIfWindows=function(a){
     }
     document.querySelector('.handoff-taskbar')?.remove();document.querySelector('.handoff-analysis-actions')?.remove();
     return true;
+  }
+  function fitAgent(){
+    const node=panels.get('agent')?.node;
+    const screen=node?.closest('.ws-scenario-overlay .fig-scenario-screen');
+    if(!screen||layout.agent?.mode&&layout.agent.mode!=='dock')return;
+    const offset=node.getBoundingClientRect().top-screen.getBoundingClientRect().top+screen.scrollTop;
+    const available=screen.clientHeight-offset-12;
+    const height=screen.clientWidth>=900?Math.max(320,available):Math.max(420,screen.clientHeight-112);
+    node.style.setProperty('--scenario-agent-fit',Math.round(height)+'px');
   }
   function mount(){
     const screen=document.querySelector('.ws-scenario-overlay .fig-scenario-screen');
@@ -277,7 +295,22 @@ window.installWhatIfWindows=function(a){
         }else{shell.classList.add('handoff-hidden-view');}
       }
       if(l.mode==='popup')syncPopup(p);
-      let scheduled=false;p.observer=new MutationObserver(records=>{if(painting||scheduled||records.every(r=>r.attributeName==='data-window-bridge'))return;scheduled=true;setTimeout(()=>{scheduled=false;if(p.popup&&!p.popup.closed){p.observer.disconnect();syncPopup(p);p.observer.observe(node,{subtree:true,childList:true,characterData:true});}},80);});p.observer.observe(node,{subtree:true,childList:true,characterData:true});
+      const observed={subtree:true,childList:true,characterData:true,
+        ...(id==='agent'?{attributeFilter:['class','disabled','title']}:{}),
+      };
+      let scheduled=false;
+      p.observer=new MutationObserver(()=>{
+        if(!p.popup||p.popup.closed||painting||scheduled)return;
+        scheduled=true;
+        setTimeout(()=>{
+          scheduled=false;
+          if(!node.isConnected||p.node!==node||!p.popup||p.popup.closed)return;
+          p.observer.disconnect();
+          syncPopup(p);
+          p.observer.observe(node,observed);
+        },80);
+      });
+      p.observer.observe(node,observed);
       if(id==='portfolio'&&p.scroll){node.scrollTop=p.scroll.top;const table=node.querySelector('[data-live-scroll]');if(table){table.scrollTop=p.scroll.tableTop;table.scrollLeft=p.scroll.tableLeft;}}
     }
     if(screen){const actions=document.createElement('nav');actions.className='handoff-analysis-actions';actions.setAttribute('aria-label','분석창 관리');
@@ -285,16 +318,25 @@ window.installWhatIfWindows=function(a){
     }
     if(screen&&a.active()){
       const bar=document.createElement('nav');bar.className='handoff-taskbar';bar.setAttribute('aria-label','열린 작업');
-      const button=document.createElement('button');button.type='button';button.textContent='뿌꾸 AI Agent';
+      const button=document.createElement('button');button.type='button';button.textContent='뿌꾸 AI 챗봇';
       button.onclick=()=>dock('agent');bar.append(button);document.body.append(bar);
     }
     painting=false;
+    fitAgent();
     // The taskbar may wrap after a narrow viewport change; keep every title and
     // resize corner inside the remaining work area after its real height is known.
     for(const [id,l] of Object.entries(layout))if(l.mode==='float')applyBox(id,l);
   }
   addEventListener('pointerup',finishGesture);addEventListener('pointercancel',finishGesture);addEventListener('blur',finishGesture);
-  addEventListener('resize',()=>{for(const [id,l] of Object.entries(layout))if(l.mode==='float')applyBox(id,l);});
+  let resizeFrame=0;
+  addEventListener('resize',()=>{
+    if(resizeFrame)return;
+    resizeFrame=requestAnimationFrame(()=>{
+      resizeFrame=0;
+      fitAgent();
+      for(const [id,l] of Object.entries(layout))if(l.mode==='float')applyBox(id,l);
+    });
+  });
   addEventListener('pagehide',()=>{for(const p of panels.values())if(p.popup&&!p.popup.closed){const view=p.popup.document.querySelector('main');view?.replaceChildren();const text=p.popup.document.createElement('p');text.textContent='메인 작업이 닫혔습니다. 이 창에서는 더 이상 요청하지 않습니다. 메인 페이지에서 다시 열어 주세요.';view?.append(text);}});
   return {beforeRender,mount,restoreAgent:()=>{if(layout.agent?.mode!=='minimized')return false;dock('agent');return true;},capture:()=>structuredClone(layout),restore:value=>{if(!value||typeof value!=='object')return;for(const id of ['agent','result','portfolio']){const v=value[id];if(v&&['dock','float','popup','minimized'].includes(v.mode))layout[id]={...box(id==='agent'?{...agentSize,...v}:v),mode:v.mode,where:['left','right'].includes(v.where)?v.where:id==='portfolio'?'default':'right',resumeMode:v.resumeMode==='float'?'float':'dock',...(id==='agent'&&Number.isFinite(v.dockWidth)&&Number.isFinite(v.dockHeight)?{dockWidth:v.dockWidth,dockHeight:v.dockHeight}:{})};}},closeViews:()=>{resultRequested=false;moving=null;resizing=null;splitting=null;pendingRender=false;for(const p of panels.values()){p.observer?.disconnect();p.resize?.disconnect();p.splitResize?.disconnect();p.popupSplitResize?.disconnect();const pop=p.popup;p.popup=null;pop?.close();p.shell?.remove();}layout={};}};
 };
