@@ -381,7 +381,7 @@
     const periodName = periods.get(period);
     const intraday = period === "tick" || period.startsWith("minute");
     const fullHistory = new Map(codes.map(code => {
-      const anchor = run?.priceSnapshot?.[code];
+      const anchor = quoteHistory?.showProjection === false || state.offset > 0 ? null : run?.priceSnapshot?.[code];
       const raw = priceSeries[code] || [];
       // Freeze observations at PLAY; later quotes belong to the actual path after PLAY.
       const before = anchor ? raw.filter(row => Date.parse(row.observedAt || row.at) <= Date.parse(anchor.at)) : raw;

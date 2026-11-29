@@ -35,3 +35,10 @@ test('later real quotes do not move the saved PLAY anchor',()=>{
  assert.match(html,/fig-post-play-actual/);
  assert.equal(run.priceSnapshot['005930'].price,82000);
 });
+test('viewing an earlier date range never inserts the PLAY quote into that range',()=>{
+ const html=chart.render({run:fixture(),state:{period:'day',representation:'line',compareAssets:['005930']},
+   priceSeries:{'005930':[daily[0]]},quoteHistory:{showProjection:false}});
+ assert.match(html,/data-period-count="1"/);
+ assert.match(html,/data-forecast-days="0"/);
+ assert.doesNotMatch(html,/fig-stress-forecast-point|테스트 시작/);
+});
