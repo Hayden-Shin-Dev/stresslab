@@ -49,7 +49,6 @@ window.installWhatIfHandoff = function (a) {
     if(!supportPending.has(key))supportPending.set(key,fetchSupport(key));
     return supportPending.get(key);
   }
-  const scenarioShocks=c=>({shock_usdkrw_pct:c.fx,shock_us10y_bp:c.rate*100,shock_wti_pct:c.oil,shock_vix_pt:c.vix});
   async function conditionalResult(snapshot,positions,signal){
     const c=snapshot.conditions;
     return request('/stress/scenario/analyze',{
@@ -57,21 +56,11 @@ window.installWhatIfHandoff = function (a) {
       shocks:{fx_pct:c.fx,us_rate_bp:c.rate*100,wti_pct:c.oil,vix_points:c.vix}
     },signal);
   }
-  async function historicalCases(run,code,signal){
-    const result=run.stressResult;
-    const model=result.model_context;
-    const days=result.horizon_trading_days;
-    const scenarios=result.conditional_scenarios;
-    const data=await request('/stress/scenario/history',{asset_id:code,scenarios,horizon_days:days,snapshot_sha256:model.snapshot_sha256},signal);
-    const fields=Object.keys(scenarioShocks(run.conditions));
-    if(data.schema!=='conditional-history-response-v1'||data.asset_id!==code||data.horizon_days!==days||
-       data.snapshot_sha256!==model.snapshot_sha256||data.model_package_id!==model.model_package_id||data.source_split!=='train'||
-       !Array.isArray(data.cases)||data.cases.length>5||
-       fields.some(k=>data.current_shocks?.[k]!==scenarios.find(row=>row.horizon_days===days)?.[k])||
-       data.cases.some(row=>!Number.isFinite(row.actual_return_pct)||!Number.isFinite(Date.parse(row.start))||
-        !Number.isFinite(Date.parse(row.end))||fields.some(k=>!Number.isFinite(row.actual_shocks?.[k]))))
-      throw Error('이 실행과 일치하는 과거 사례를 가져오지 못했습니다.');
-    return data.cases;
+  async function historicalCases(run,code,signal,options={}){
+    if (!run?.stressResult?.assets?.some(asset=>asset.asset_id===code))
+      throw Error('현재 실행에 포함된 종목을 선택해 주세요.');
+    const snapshot=await window.whatIfMarketRegimeData.load({signal,force:options.force===true});
+    return {kind:'market-regime',snapshot};
   }
   function beforeRender(){
     const picker=document.querySelector('.scenario-symbols');

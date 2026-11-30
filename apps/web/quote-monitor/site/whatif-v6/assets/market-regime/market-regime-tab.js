@@ -11,7 +11,6 @@
 (function () {
   'use strict';
 
-  var API_URL = '/api/v1/market-regime/snapshot';
   var SAMPLE_URL = './assets/market-regime/sample/regime_snapshot.sample.json';
   var REFRESH_MS = 5 * 60 * 1000;
   var ORDER = ['bull', 'sideways', 'bear'];
@@ -115,7 +114,7 @@
     if (state.status === 'loading') return;
     if (!force && state.snap && Date.now() - state.loadedAt < REFRESH_MS) return;
     state.status = 'loading'; state.error = null; paint();
-    fetchJson(useSample ? SAMPLE_URL : API_URL).then(validate).then(function (s) {
+    (useSample ? fetchJson(SAMPLE_URL) : window.whatIfMarketRegimeData.load({ force: !!force })).then(validate).then(function (s) {
       state.snap = s; state.status = 'ready'; state.staleError = null; state.loadedAt = Date.now();
       if (state.selected >= ((s.similar && s.similar.neighbors) || []).length) state.selected = 0;
       paint();
