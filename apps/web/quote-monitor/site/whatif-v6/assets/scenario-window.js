@@ -281,13 +281,13 @@
       const publisher = escape(row.publisher || "언론사 미확인");
       const category = {politics:"정치",economy:"경제",society:"사회",company:"기업"}[row.category] || "뉴스";
       return `<tr data-source-row="${escape(row.id)}"${checked ? ' class="is-selected"' : ""}>
-        <td class="source-align-center"><button type="button" class="source-table-action" data-gx="p57-news-select" data-id="${escape(row.id)}" aria-pressed="${checked}" aria-label="${title} ${checked ? "선택 취소" : "분석에 추가"}">${checked ? "✓" : "+"}</button></td>
+        <td class="source-align-center"><button type="button" class="source-table-action" data-gx="p57-news-select" data-id="${escape(row.id)}" aria-pressed="${checked}" aria-label="${title} ${checked ? "선택 취소" : "미리보기 후 근거 추가"}">${checked ? "✓" : "+"}</button></td>
         <td class="source-align-center source-rank">${index + 1}</td>
         <th scope="row" class="source-subject"><strong title="${title}">${title}</strong></th>
         <td class="source-category">${category}</td>
         <td class="source-publisher" title="${publisher}">${publisher}</td>
         <td class="source-time">${sourceTime(row.publishedAt)}</td>
-        <td class="source-align-center">${row.url ? `<a class="source-open" href="${escape(row.url)}" target="_blank" rel="noopener noreferrer" aria-label="${title} 기사 새 창에서 보기">보기 ↗</a>` : "—"}</td>
+        <td class="source-align-center">${row.url ? `<button type="button" class="source-table-action" data-gx="p57-news-open" data-id="${escape(row.id)}" aria-label="${title} 원문 미리보기">보기</button>` : "—"}</td>
       </tr>`;
     }).join("");
     const table = sourceTable({

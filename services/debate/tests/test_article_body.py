@@ -21,3 +21,11 @@ def test_plain_http_publisher_link_is_upgraded_before_connect(monkeypatch):
     url, body = article.read_article('http://publisher.example/news?id=1')
     assert url == 'https://publisher.example/news?id=1'
     assert seen == ['publisher.example'] and '실제 기사 본문' in body
+
+
+def test_article_parser_keeps_paragraphs_and_detects_subscription_marker():
+    parser = article._BodyParser()
+    parser.feed('<article><p>첫 <b>문단</b></p><p>둘째 문단</p></article>'
+                '<script type="application/ld+json">{"hasPart":{"isAccessibleForFree":false}}</script>')
+    assert ''.join(parser.visible).splitlines() == ['첫 문단', '둘째 문단']
+    assert parser.restricted

@@ -1,4 +1,4 @@
-"""Add the authenticated scenario-news route to the existing APIM API.
+"""Add the authenticated scenario-news routes to the existing APIM API.
 
 Dry run by default. The operation inherits the current API policy, including
 the gateway key and SWA principal handling; unrelated routes are untouched.
@@ -12,8 +12,10 @@ import shutil
 import dart_routes as routes
 import deploy as d
 
-OPERATION_ID = "news-latest"
-PATH = "/news/latest"
+OPERATIONS = (
+    ("news-latest", "Scenario Latest News", "GET", "/news/latest"),
+    ("news-preview", "Scenario News Preview", "POST", "/news/preview"),
+)
 
 
 def main() -> None:
@@ -30,29 +32,28 @@ def main() -> None:
         routes._check_common_ready(common, args.expected_image)
     operations = routes._operations()
     by_id = {item["id"].rsplit("/", 1)[-1]: item for item in operations}
-    matches = [item for item in operations
-               if item.get("properties", {}).get("method", "").upper() == "GET"
-               and item.get("properties", {}).get("urlTemplate", "").split("?", 1)[0] == PATH]
-    if len(matches) > 1:
-        raise RuntimeError("Multiple GET news operations found")
-    if matches:
-        operation_id = matches[0]["id"].rsplit("/", 1)[-1]
-        policy = routes._policy(routes.API + f"/operations/{operation_id}/policies/policy")
-        if routes.policy_kind(policy, debate_base) != "inherited":
-            raise RuntimeError("Existing news operation has unexpected policy")
-        print("GET /news/latest: already correct")
-        return
-    if OPERATION_ID in by_id:
-        raise RuntimeError("News operation ID belongs to another route")
-    print("GET /news/latest: create operation with inherited API policy")
-    if not args.apply:
-        print("Dry run only")
-        return
-    d.call(routes.API + "/operations/" + OPERATION_ID, routes.VERSION, "PUT", {"properties": {
-        "displayName": "Scenario Latest News", "method": "GET", "urlTemplate": PATH,
-        "templateParameters": [], "responses": [],
-    }})
-    print("GET /news/latest created")
+    for operation_id, title, method, path in OPERATIONS:
+        matches = [item for item in operations
+                   if item.get("properties", {}).get("method", "").upper() == method
+                   and item.get("properties", {}).get("urlTemplate", "").split("?", 1)[0] == path]
+        if len(matches) > 1:
+            raise RuntimeError(f"Multiple {method} {path} operations found")
+        if matches:
+            actual_id = matches[0]["id"].rsplit("/", 1)[-1]
+            policy = routes._policy(routes.API + f"/operations/{actual_id}/policies/policy")
+            if routes.policy_kind(policy, debate_base) != "inherited":
+                raise RuntimeError(f"{method} {path} has unexpected policy")
+            print(f"{method} {path}: already correct")
+            continue
+        if operation_id in by_id:
+            raise RuntimeError(f"Operation ID {operation_id} belongs to another route")
+        print(f"{method} {path}: create operation with inherited API policy")
+        if not args.apply:
+            continue
+        d.call(routes.API + "/operations/" + operation_id, routes.VERSION, "PUT", {"properties": {
+            "displayName": title, "method": method, "urlTemplate": path,
+            "templateParameters": [], "responses": [],
+        }})
 
 
 if __name__ == "__main__":

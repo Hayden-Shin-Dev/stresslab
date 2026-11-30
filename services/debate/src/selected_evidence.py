@@ -46,7 +46,51 @@ async def _read_news(url):
     return await asyncio.shield(request)
 
 
-async def resolve(selections, snapshot, *, known_news=()):
+async def _feed_article(item, trusted_news, *, allow_rotated=False):
+    article = trusted_news.get(item["id"])
+    if article is None:
+        if item["category"] == "company":
+            from company_news import latest
+            payload = await latest(item["query"])
+        else:
+            from news_feed import latest
+            payload = await latest(item["category"])
+        article = next((a for a in payload["articles"] if a["url"] == item["id"]), None)
+    if article is None and allow_rotated:
+        address = urlsplit(item["id"])
+        if (address.scheme == "https" and address.netloc == "news.google.com"
+                and re.fullmatch(r"/(?:rss/articles|articles|read)/[A-Za-z0-9_-]+", address.path)):
+            # A legacy selection can outlive a refresh of the RSS feed.
+            article = {"url": item["id"], "title": "선택한 뉴스"}
+    if article is None:
+        raise ValueError("선택 기사를 서버 뉴스 목록에서 확인할 수 없습니다. 다시 검색해 주세요.")
+    return article
+
+
+async def preview_news(selection):
+    article = await _feed_article(selection.model_dump(), {})
+    origin, body = await _read_news(article["url"])
+    limit = 1800
+    paragraphs = body.split("\n\n")
+    shown, length = [], 0
+    for paragraph in paragraphs:
+        if length + len(paragraph) > limit:
+            break
+        shown.append(paragraph)
+        length += len(paragraph) + 2
+    if not shown:
+        shown = [paragraphs[0][:limit].rstrip()]
+    text = "\n\n".join(shown)
+    return {
+        "title": article["title"], "url": origin,
+        "publisher": article.get("publisher") or article.get("domain") or urlsplit(origin).hostname,
+        "published_at": article.get("publishedAt") or article.get("published_at") or article.get("seendate"),
+        "excerpt": text, "truncated": text != body,
+        "content_status": "article",
+    }
+
+
+async def resolve(selections, snapshot, *, known_news=(), preview_reader=None, user_id=None):
     limit = min(18000, 32000 // max(1, len(selections)))
     trusted_news = {article["url"]: article for article in known_news}
 
@@ -66,30 +110,19 @@ async def resolve(selections, snapshot, *, known_news=()):
         result = {"kind": item['kind'], "id": item['id'], "status": "unavailable"}
         try:
             if item['kind'] == 'news':
-                article = trusted_news.get(item['id'])
-                if article is None and item['category'] == 'company':
-                    from company_news import latest
-                    payload = await latest(item['query'])
-                    article = next((a for a in payload['articles'] if a['url'] == item['id']), None)
-                elif article is None:
-                    from news_feed import latest
-                    payload = await latest(item['category'])
-                    article = next((a for a in payload['articles'] if a['url'] == item['id']), None)
-                if not article:
-                    address = urlsplit(item["id"])
-                    if (address.scheme == "https" and address.netloc == "news.google.com"
-                            and re.fullmatch(r"/(?:rss/articles|articles|read)/[A-Za-z0-9_-]+", address.path)):
-                        # Google can rotate its feed between the browser and worker fetch.
-                        # The official opaque link is resolved again and the publisher is still checked.
-                        article = dict(url=item["id"], title="선택한 뉴스")
-                if not article:
-                    raise ValueError('선택 기사를 서버 뉴스 목록에서 확인할 수 없습니다. 다시 검색해 주세요.')
-                try:
-                    origin, body = await _read_news(article['url'])
-                except (TimeoutError, OSError, ValueError):
-                    raise ValueError('기사 원문을 읽지 못했습니다. 원문을 확인할 수 있는 다른 기사를 선택해 주세요.')
+                if item.get("preview_id"):
+                    preview = (await preview_reader(item["preview_id"], user_id, item["id"])
+                               if preview_reader else None)
+                    if preview is None:
+                        raise ValueError("기사 미리보기가 만료되었습니다. 원문을 다시 열어 추가해 주세요.")
+                    result.update(preview, preview_id=item["preview_id"])
                 else:
-                    result.update(title=article['title'], url=origin, content_status='article',
+                    article = await _feed_article(item, trusted_news, allow_rotated=True)
+                    try:
+                        origin, body = await _read_news(article["url"])
+                    except (TimeoutError, OSError, ValueError):
+                        raise ValueError("기사 원문을 읽지 못했습니다. 원문을 확인할 수 있는 다른 기사를 선택해 주세요.")
+                    result.update(title=article["title"], url=origin, content_status="article",
                                   excerpt=excerpt(body))
             elif item['kind'] == 'document':
                 if not re.fullmatch(r'\d{14}', item['id']):

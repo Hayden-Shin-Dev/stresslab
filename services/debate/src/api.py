@@ -97,6 +97,8 @@ class Reader(Protocol):
                               market_snapshot: Optional[dict]) -> None: ...
     async def stress_run(self, run_id: str) -> Optional[dict]: ...
     async def last_user_run(self, user_id: str) -> Optional[dict]: ...
+    async def save_news_preview(self, preview_id: str, user_id: str, source_url: str, article: dict) -> None: ...
+    async def get_news_preview(self, preview_id: str, user_id: str, source_url: str) -> Optional[dict]: ...
 
 
 class TokenIssuer(Protocol):
@@ -138,6 +140,12 @@ class PostgresReader:
     def __init__(self, store):
         self.store = store   # store.PostgresStore (연결 풀만 씀)
         self._shares = None  # user_holding.shares 열 존재 여부 (처음 저장할 때 확인)
+
+    async def save_news_preview(self, preview_id, user_id, source_url, article):
+        await self.store.save_news_preview(preview_id, user_id, source_url, article)
+
+    async def get_news_preview(self, preview_id, user_id, source_url):
+        return await self.store.get_news_preview(preview_id, user_id, source_url)
 
     async def debate(self, debate_id):
         return await self.store._one(
@@ -419,6 +427,25 @@ def create_app(deps: Optional[Deps] = None) -> FastAPI:
         except RuntimeError as exc:
             raise HTTPException(502, str(exc)) from exc
 
+    @r.post("/news/preview")
+    async def news_preview(body: c.SourceSelection, user_id: str = Depends(user), d: Deps = Depends(get_deps)):
+        from article_body import ArticleAccessRestricted
+        from selected_evidence import preview_news
+
+        if body.kind != "news":
+            raise HTTPException(422, "뉴스 기사만 미리 볼 수 있습니다.")
+        try:
+            article = await preview_news(body)
+        except ArticleAccessRestricted as exc:
+            return UTF8JSONResponse({"status": "restricted", "message": str(exc)}, headers={"Cache-Control": "no-store"})
+        except (ValueError, RuntimeError, TimeoutError, OSError):
+            return UTF8JSONResponse({"status": "unavailable", "message": "기사 원문을 불러오지 못했습니다."},
+                                    headers={"Cache-Control": "no-store"})
+        preview_id = uuid.uuid4().hex
+        await d.reader.save_news_preview(preview_id, user_id, body.id, article)
+        return UTF8JSONResponse({**article, "status": "ready", "preview_id": preview_id},
+                                headers={"Cache-Control": "no-store"})
+
     @r.get("/dart/companies")
     async def dart_companies(q: str = Query(..., min_length=2, max_length=100),
                              _user_id: str = Depends(user), client=Depends(opendart)):
@@ -552,7 +579,10 @@ def create_app(deps: Optional[Deps] = None) -> FastAPI:
         debate_id = "d-" + (_key(user_id, idempotency_key) if idempotency_key else uuid.uuid4().hex[:16])
         req = _start_request(debate_id, user_id, "user", None, body.run_id or d.default_run_id, body.snapshot_id)
         req["target_roles"] = list(dict.fromkeys(body.target_roles))
-        req["selected_sources"] = [item.model_dump() for item in body.selected_sources]
+        for item in body.selected_sources:
+            if item.preview_id and (item.kind != "news" or not await d.reader.get_news_preview(item.preview_id, user_id, item.id)):
+                raise HTTPException(409, "기사 미리보기가 만료되었습니다. 원문을 다시 열어 추가해 주세요.")
+        req["selected_sources"] = [item.model_dump(exclude_none=True) for item in body.selected_sources]
         if body.prepare_only:
             req["prepare_only"] = True
         c.DebateRequest.model_validate(req)

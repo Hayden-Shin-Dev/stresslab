@@ -136,7 +136,7 @@ class Orchestrator:
             if isinstance(nws, BaseException):
                 log.error("뉴스 조회 중 예외, 뉴스 없이 진행: %r", nws)
                 nws = {"status": "failed", "window": None, "items": [], "errors": [type(nws).__name__]}
-        selected = await resolve(selections, snap)
+        selected = await resolve(selections, snap, preview_reader=self.store.get_news_preview, user_id=d["user_id"])
         bundle = ev.build_bundle(d["debate_id"], run, snap, disc, nws, selected)
         await self.store.save_bundle(bundle)
         await self.store.update_debate(d["debate_id"], evidence_bundle_id=bundle["evidence_bundle_id"],
@@ -147,7 +147,8 @@ class Orchestrator:
             "agenda": _agenda(bundle),
             "selected_sources": bundle.get("selected_sources", []),
             "sources": [{"source_id": x["id"], "title": x["title"], "url": x["source_uri"],
-                         "excerpt": x["excerpt"][:240] if x.get("kind") == "selected_news" else x["excerpt"],
+                         "excerpt": x["excerpt"][:240] if x.get("kind") == "selected_news" and not x.get("preview_id") else x["excerpt"],
+                         **{key: x[key] for key in ("publisher", "published_at", "truncated") if key in x},
                          "kind": x.get("kind")} for x in bundle["S_sources"]],
             # 화면의 근거 태그용: 발언의 structured_source_ids(D…)를 이름·값·단위로 보여줌
             "d_public": [{"id": x["id"], "label": x.get("label"), "value": x["value"], "unit": x.get("unit"),

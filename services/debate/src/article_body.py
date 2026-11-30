@@ -11,6 +11,11 @@ from time import monotonic
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 _MAX_BODY = 2 * 1024 * 1024
+_BLOCK_TAGS = {"p", "div", "article", "section", "li", "blockquote", "h2", "h3", "br", "hr"}
+
+
+class ArticleAccessRestricted(ValueError):
+    pass
 
 
 @lru_cache(maxsize=1)
@@ -44,11 +49,14 @@ class _BodyParser(HTMLParser):
         self.bodies = []
         self.visible = []
         self.canonical = ""
+        self.restricted = False
         self._stack = []
         self._scripts = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag in _BLOCK_TAGS and self.visible and self.visible[-1] != "\n":
+            self.visible.append("\n")
         if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
             self.canonical = attrs.get("href") or ""
         if tag == "meta" and attrs.get("property") == "og:url" and not self.canonical:
@@ -70,6 +78,8 @@ class _BodyParser(HTMLParser):
             self._scripts.append([])
 
     def handle_endtag(self, tag):
+        if tag in _BLOCK_TAGS and self.visible and self.visible[-1] != "\n":
+            self.visible.append("\n")
         while tag == "script" and self._scripts:
             raw = "".join(self._scripts.pop(0))
             try:
@@ -85,16 +95,19 @@ class _BodyParser(HTMLParser):
         if self._scripts and self._stack and self._stack[-1][0] == "script":
             self._scripts[-1].append(data)
         elif any(body for _, body, _ in self._stack) and not any(skip for _, _, skip in self._stack):
-            self.visible.append(data.strip())
+            self.visible.append(data)
 
     def _collect(self, node):
         if isinstance(node, list):
             for item in node:
                 self._collect(item)
         elif isinstance(node, dict):
+            if str(node.get("isAccessibleForFree", "")).strip().lower() == "false":
+                self.restricted = True
             if isinstance(node.get("articleBody"), str):
                 self.bodies.append(node["articleBody"])
             self._collect(node.get("@graph"))
+            self._collect(node.get("hasPart"))
 
 
 def read_article(source_url: str) -> tuple[str, str]:
@@ -131,6 +144,8 @@ def read_article(source_url: str) -> tuple[str, str]:
             if response.status in (301, 302, 303, 307, 308) and location:
                 url = urljoin(url, location)
                 continue
+            if response.status in (401, 402, 403):
+                raise ArticleAccessRestricted("언론사에서 원문 접근을 제한합니다.")
             if response.status != 200 or "text/html" not in response.headers.get_content_type():
                 break
             data = bytearray()
@@ -153,7 +168,13 @@ def read_article(source_url: str) -> tuple[str, str]:
                 continue
         if parts.hostname == "news.google.com":
             break
-        body = re.sub(r"\s+", " ", max(parser.bodies, key=len, default="") or " ".join(parser.visible)).strip()
+        if parser.restricted:
+            raise ArticleAccessRestricted("언론사에서 원문 접근을 제한합니다.")
+        visible = "".join(parser.visible)
+        # Visible markup retains paragraph breaks when JSON-LD contains one long line.
+        structured = max(parser.bodies, key=len, default="")
+        raw = visible if visible.count("\n") > 1 and len(visible.strip()) >= max(100, len(structured) * 0.85) else structured or visible
+        body = "\n\n".join(line for part in raw.splitlines() if (line := re.sub(r"\s+", " ", part).strip()))
         if len(body) >= 100:
             return url, body
         break

@@ -446,7 +446,8 @@ def build_bundle(debate_id: str, stress_run: dict, snapshot: Optional[dict],
         status = {k: v for k, v in item.items() if k != "excerpt"}
         if item.get("status") == "ready" and item.get("excerpt"):
             b.add_s("selected-" + str(len(b.s)), item["title"], item["excerpt"], ALL,
-                    item["url"], kind="selected_" + item["kind"], content_status=item.get("content_status"))
+                    item["url"], kind="selected_" + item["kind"], content_status=item.get("content_status"),
+                    **{key: item[key] for key in ("preview_id", "publisher", "published_at", "truncated") if key in item})
             status["source_id"] = b.s[-1]["id"]
         selected_status.append(status)
     core = {

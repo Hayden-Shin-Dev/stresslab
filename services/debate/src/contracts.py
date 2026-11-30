@@ -52,6 +52,7 @@ class SourceSelection(BaseModel):
     id: str = Field(min_length=1, max_length=2048)
     query: str = Field(default="", max_length=40)
     category: Literal["politics", "economy", "society", "company"] = "economy"
+    preview_id: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{32}$")
 
 
 class StartDebateBody(BaseModel):
