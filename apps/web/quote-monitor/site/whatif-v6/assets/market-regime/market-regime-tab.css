@@ -197,3 +197,29 @@
   .mrx-status, .mrx-body { padding-left: 12px; padding-right: 12px; }
   .mrx-chip { display: none; }
 }
+
+/* UI·UX 개선안 */
+.mrx-chip.mrx-chip-old { border-color: #f0b07a; color: #ffd9b8; }
+.mrx-kpi-sub { display: inline-block; align-self: flex-start; margin-top: 4px; padding: 1px 8px; border-radius: 10px; background: #f3e9d8; color: #6b4a1f; font-size: 12px; font-weight: 600; cursor: help; }
+.mrx-row-hot td { background: #fdf1e8; }
+.mrx-row-hot .mrx-pctl-mark { background: #eb6834; }
+.mrx-row-hot .mrx-pctl-txt { color: #c0501f; font-weight: 700; }
+.mrx-hot-txt { color: #c0501f; }
+.mrx-muted { color: var(--mrx-ink-2); font-size: 12px; }
+.mrx-tag.mrx-tag-soft { background: #e7e1d1; color: #45512f; }
+.mrx-more { margin-top: 8px; }
+.mrx-details { display: inline; }
+.mrx-details summary { display: inline; cursor: pointer; text-decoration: underline; }
+
+/* 국면 모델 v2: 흔들림 배지 */
+.mrx-vol { display: inline-block; margin-left: 2px; padding: 0 7px; border-radius: 9px; font-size: 12px; font-weight: 700; line-height: 18px; vertical-align: 1px; }
+.mrx-vol-low { background: #e4e9db; color: #45512f; }
+.mrx-vol-mid { background: #c9d1b8; color: #2f3820; }
+.mrx-vol-high { background: #45512f; color: #fffdf4; }
+
+/* 모달 창: 왼쪽 메뉴 아이콘이 창 위로 올라오지 않도록 창을 메뉴보다 위에 두고, 창 바깥은 어둡게.
+   대화상자·확인창·알림창(z-index 800 이상)은 계속 이 창보다 위에 뜹니다. 창 크기와 위치는 바꾸지 않습니다. */
+#market-regime-panel.gx-market-regime {
+  z-index: 700 !important;
+  box-shadow: 0 0 0 100vmax rgba(13, 27, 42, 0.55), 0 12px 40px rgba(0, 0, 0, 0.35) !important;
+}
