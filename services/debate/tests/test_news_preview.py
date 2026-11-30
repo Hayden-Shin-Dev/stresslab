@@ -72,3 +72,31 @@ def test_restricted_and_failed_articles_have_no_preview_id(monkeypatch):
         result = client.post("/api/news/preview", headers=H, json={"kind": "news", "id": url}).json()
         assert result["status"] == status and "excerpt" not in result and "preview_id" not in result
     assert store.news_previews == {}
+
+
+def test_manual_excerpt_keeps_user_provenance_without_fetching_publisher(monkeypatch):
+    async def feed(topic):
+        return {"articles": [{"title": "제한 기사", "publisher": "언론사", "url": SOURCE}]}
+
+    def read(url):
+        raise AssertionError("Manual excerpts must not fetch the publisher")
+
+    monkeypatch.setattr(news_feed, "latest", feed)
+    monkeypatch.setattr(article_body, "read_article", read)
+    orch, store, sender = make()
+    queue = FakeQueue()
+    client = TestClient(api.create_app(api.Deps(queue, store, FakeTokens(), allow_dev_user_header=True)))
+    selection = {"kind": "news", "id": SOURCE}
+    excerpt = "사용자가 읽은 첫 문단입니다.\n\n비용은 추후 공개 예정입니다."
+    for invalid in ("  \n", "가" * (c.NEWS_EXCERPT_MAX_LENGTH + 1)):
+        assert client.post("/api/news/preview", headers=H, json={**selection, "user_excerpt": invalid}).status_code == 422
+
+    preview = client.post("/api/news/preview", headers=H, json={**selection, "user_excerpt": f"  {excerpt}\n"}).json()
+    assert preview["excerpt"] == excerpt and preview["content_status"] == "user_excerpt"
+    assert preview["url"] == SOURCE and preview["publisher"] == "언론사"
+    body = {"prepare_only": True, "selected_sources": [{**selection, "preview_id": preview["preview_id"]}]}
+    assert client.post("/api/debates", json=body, headers=H).status_code == 202
+    run(orch.handle(c.DebateRequest.model_validate(queue.sent[-1][2])))
+    event = next(event for _, event in sender.sent if event["type"] == "debate.evidence_ready")
+    evidence = event["payload"]["sources"][0]
+    assert evidence["excerpt"] == excerpt and evidence["content_status"] == "user_excerpt"

@@ -55,6 +55,13 @@ class SourceSelection(BaseModel):
     preview_id: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{32}$")
 
 
+NEWS_EXCERPT_MAX_LENGTH = 1800
+
+
+class NewsPreviewBody(SourceSelection):
+    user_excerpt: Optional[str] = Field(default=None, max_length=NEWS_EXCERPT_MAX_LENGTH)
+
+
 class StartDebateBody(BaseModel):
     prepare_only: bool = False  # Direct chat prepares evidence before the user question.
     run_id: Optional[str] = None

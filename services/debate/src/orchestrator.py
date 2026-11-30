@@ -148,7 +148,7 @@ class Orchestrator:
             "selected_sources": bundle.get("selected_sources", []),
             "sources": [{"source_id": x["id"], "title": x["title"], "url": x["source_uri"],
                          "excerpt": x["excerpt"][:240] if x.get("kind") == "selected_news" and not x.get("preview_id") else x["excerpt"],
-                         **{key: x[key] for key in ("publisher", "published_at", "truncated") if key in x},
+                         **{key: x[key] for key in ("publisher", "published_at", "truncated", "content_status") if key in x},
                          "kind": x.get("kind")} for x in bundle["S_sources"]],
             # 화면의 근거 태그용: 발언의 structured_source_ids(D…)를 이름·값·단위로 보여줌
             "d_public": [{"id": x["id"], "label": x.get("label"), "value": x["value"], "unit": x.get("unit"),
@@ -362,7 +362,7 @@ class Orchestrator:
         summary_input = {
             "debate_id": d["debate_id"], "scenario": shocks, "mode": mode, "can_continue": mode == "checkpoint",
             "agenda": agenda or _agenda(bundle),
-            "selected_source_text": [{key: source[key] for key in ("id", "title", "excerpt", "source_uri")}
+            "selected_source_text": [{key: source.get(key) for key in ("id", "title", "excerpt", "source_uri", "content_status")}
                                      for source in bundle["S_sources"]
                                      if source.get("kind") in ("selected_news", "selected_document")],
             "failed_roles": sorted({m["role"] for m in msgs if m["status"] == "failed"}),

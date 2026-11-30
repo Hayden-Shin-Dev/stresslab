@@ -11,6 +11,7 @@ from collections import OrderedDict
 from time import monotonic
 from urllib.parse import urlsplit
 
+from contracts import NEWS_EXCERPT_MAX_LENGTH
 
 _news_bodies = OrderedDict()
 _news_requests = {}
@@ -67,10 +68,8 @@ async def _feed_article(item, trusted_news, *, allow_rotated=False):
     return article
 
 
-async def preview_news(selection):
-    article = await _feed_article(selection.model_dump(), {})
-    origin, body = await _read_news(article["url"])
-    limit = 1800
+def _preview_text(body):
+    limit = NEWS_EXCERPT_MAX_LENGTH
     paragraphs = body.split("\n\n")
     shown, length = [], 0
     for paragraph in paragraphs:
@@ -80,13 +79,25 @@ async def preview_news(selection):
         length += len(paragraph) + 2
     if not shown:
         shown = [paragraphs[0][:limit].rstrip()]
-    text = "\n\n".join(shown)
+    return "\n\n".join(shown)
+
+
+async def preview_news(selection, *, user_excerpt=None):
+    article = await _feed_article(selection.model_dump(), {})
+    if user_excerpt is None:
+        origin, body = await _read_news(article["url"])
+        text = _preview_text(body)
+        truncated = text != body
+    else:
+        origin = article["url"]
+        text = user_excerpt
+        truncated = True
     return {
         "title": article["title"], "url": origin,
         "publisher": article.get("publisher") or article.get("domain") or urlsplit(origin).hostname,
         "published_at": article.get("publishedAt") or article.get("published_at") or article.get("seendate"),
-        "excerpt": text, "truncated": text != body,
-        "content_status": "article",
+        "excerpt": text, "truncated": truncated,
+        "content_status": "user_excerpt" if user_excerpt is not None else "article",
     }
 
 

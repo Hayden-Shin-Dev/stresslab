@@ -428,18 +428,23 @@ def create_app(deps: Optional[Deps] = None) -> FastAPI:
             raise HTTPException(502, str(exc)) from exc
 
     @r.post("/news/preview")
-    async def news_preview(body: c.SourceSelection, user_id: str = Depends(user), d: Deps = Depends(get_deps)):
+    async def news_preview(body: c.NewsPreviewBody, user_id: str = Depends(user), d: Deps = Depends(get_deps)):
         from article_body import ArticleAccessRestricted
         from selected_evidence import preview_news
 
         if body.kind != "news":
             raise HTTPException(422, "뉴스 기사만 미리 볼 수 있습니다.")
+        user_excerpt = body.user_excerpt.strip() if body.user_excerpt is not None else None
+        if user_excerpt == "":
+            raise HTTPException(422, "기사 발췌를 입력해 주세요.")
         try:
-            article = await preview_news(body)
+            article = await preview_news(body, user_excerpt=user_excerpt)
         except ArticleAccessRestricted as exc:
             return UTF8JSONResponse({"status": "restricted", "message": str(exc)}, headers={"Cache-Control": "no-store"})
         except (ValueError, RuntimeError, TimeoutError, OSError):
-            return UTF8JSONResponse({"status": "unavailable", "message": "기사 원문을 불러오지 못했습니다."},
+            message = ("서버 뉴스 목록에서 기사를 확인하지 못했습니다. 뉴스 목록을 새로고침해 주세요."
+                       if user_excerpt is not None else "기사 원문을 불러오지 못했습니다.")
+            return UTF8JSONResponse({"status": "unavailable", "message": message},
                                     headers={"Cache-Control": "no-store"})
         preview_id = uuid.uuid4().hex
         await d.reader.save_news_preview(preview_id, user_id, body.id, article)
