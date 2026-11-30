@@ -75,7 +75,7 @@ def test_document_failure_is_not_success(monkeypatch):
 def test_selected_evidence_is_frozen(monkeypatch):
     import selected_evidence
     calls=[]
-    async def resolver(selections,snapshot):
+    async def resolver(selections,snapshot,**_):
         calls.append(1)
         return [{'kind':'news','id':'article','status':'ready','title':'기사 제목','url':'https://example.com',
                  'content_status':'article','excerpt':'원문 본문.\n제목에 없는 기사 본문의 핵심 사실입니다.'}]

@@ -2680,7 +2680,7 @@ License: GPL-3+
  On Debian systems, the complete text of the GNU General
  Public License version 3 can be found in "/usr/share/common-licenses/GPL-3".
  -->
-<script src="./assets/scenario-window.js?v=news-evidence-20261128"></script>
+<script src="./assets/scenario-window.js?v=news-article-preview"></script>
 <script src="./assets/scenario-workspace.js?v=chat-history"></script>
 <script src="./assets/private-daily-reports.js?v=1"></script>
 <link rel="stylesheet" href="./assets/scenario-workspace.css?v=chat-release">
@@ -2698,7 +2698,7 @@ License: GPL-3+
 <link rel="stylesheet" href="./assets/handoff-base.css">
 <link rel="stylesheet" href="./assets/handoff-windows.css">
 <link rel="stylesheet" href="./assets/scenario-layout.css">
-<link rel="stylesheet" href="./assets/retro-modern.css?v=spacing-scale-part-2">
+<link rel="stylesheet" href="./assets/retro-modern.css?v=news-article-excerpt">
 <link rel="stylesheet" href="./assets/private-service.css?v=1">
 <link rel="stylesheet" href="./assets/scenario-controls.css">
 <link rel="stylesheet" href="./assets/scenario-chat.css?v=chat-history">
@@ -29135,7 +29135,140 @@ function p57NewsVisible(){const news=P57.news,term=String(news.query||'').normal
 function p57NewsPanelData(){const news=P57.news,sourceRows=news.mode==='company'?news.companyRows:news.topicRows,publishers=[...new Set(sourceRows.map(row=>row.publisher).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko')),companyMode=news.mode==='company',time=companyMode?news.companyUpdatedAt:news.updatedAt,updatedAt=time&&Number.isFinite(Date.parse(time))?p57Time(time,true):'시각 미확인';return {mode:news.mode,query:news.query,publisher:news.publisher,publishers,rows:p57NewsVisible(),selected:news.basket.map(row=>row.id),status:companyMode?news.companyStatus:news.status,busy:news.busy,progress:news.progress,updatedAt,error:companyMode?news.companyError:news.error,stale:news.stale,company:news.company||S.stock,companies:ASSET_MASTER.filter((asset,index,all)=>asset.code&&all.findIndex(other=>other.code===asset.code)===index),canAnalyze:S.selectedRoles.length>0};}
 async function p57NewsRefresh(){const news=P57.news;if(news.busy)return;const epoch=++news.epoch;news.busy=true;news.error='';news.progress='최근 뉴스를 확인하고 있습니다.';p57PaintData();try{const topics=Object.keys(P57_NEWS_CATEGORIES),results=await Promise.allSettled(topics.map(async topic=>{const response=await fetch('/api/news/latest?topic='+encodeURIComponent(topic),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000)});if(!response.ok)throw new Error('HTTP '+response.status);const payload=await response.json();return {topic,rows:p57NewsNormalize(payload,topic),fetchedAt:payload.fetchedAt};}));if(epoch!==news.epoch)return;const successes=results.filter(result=>result.status==='fulfilled').map(result=>result.value),failures=results.length-successes.length;if(!successes.length)throw new Error('뉴스 API에 연결할 수 없습니다. 로그인과 서버 상태를 확인하세요.');const oldByTopic=new Map(topics.map(topic=>[topic,news.topicRows.filter(row=>row.category===topic)]));for(const result of successes)oldByTopic.set(result.topic,result.rows);news.topicRows=[...oldByTopic.values()].flat();news.updatedAt=successes.map(result=>result.fetchedAt).filter(Boolean).sort().at(-1)||new Date().toISOString();news.status=failures?'partial':'connected';news.stale=!!failures;news.error=failures?failures+'개 주제의 자료를 받지 못했습니다. 이전 결과가 있으면 유지합니다.':'';if(news.publisher&&!news.topicRows.some(row=>row.publisher===news.publisher))news.publisher='';}catch(error){if(epoch!==news.epoch)return;news.status='error';news.stale=!!news.topicRows.length;news.error=error?.message||'뉴스를 불러오지 못했습니다.';}finally{if(epoch===news.epoch){news.busy=false;news.progress='';p57PaintData();}}}
 async function p57CompanyNewsRefresh(){const news=P57.news;if(news.busy)return;const company=news.company||S.stock;if(!company)return gxToast('기사를 조회할 기업을 선택해 주세요.');const epoch=++news.epoch;news.busy=true;news.companyError='';news.progress=company+'의 최근 3개월 기사를 확인하고 있습니다.';p57PaintData();try{const response=await fetch('/api/news/company?company='+encodeURIComponent(company),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000)});if(!response.ok)throw new Error('HTTP '+response.status);const payload=await response.json();if(epoch!==news.epoch)return;news.companyRows=p57NewsNormalize(payload,'company').map(row=>({...row,sourceQuery:company}));news.companyUpdatedAt=payload.fetchedAt||new Date().toISOString();news.companyStatus='connected';news.publisher='';}catch(error){if(epoch!==news.epoch)return;news.companyStatus='error';news.companyError='기업별 뉴스를 불러오지 못했습니다. '+(error?.message||'');}finally{if(epoch===news.epoch){news.busy=false;news.progress='';p57PaintData();}}}
-function p57NewsToggle(id){const news=P57.news,index=news.basket.findIndex(row=>row.id===id);if(index>=0)news.basket.splice(index,1);else{const row=[...news.companyRows,...news.topicRows].find(item=>item.id===id);if(!row)return;if(news.basket.length>=8)return gxToast('분석할 기사는 한 번에 최대 8건까지 추가할 수 있습니다.');news.basket.push(row);}p57PaintData();}
+function p57NewsSource(row){
+ return {kind:'news',id:row.url,query:row.sourceQuery||'',category:row.category};
+}
+function p57FindNews(id){
+ return [...P57.news.basket,...P57.news.companyRows,...P57.news.topicRows].find(row=>row.id===id);
+}
+function p57NewsToggle(id,origin){
+ const row=p57FindNews(id);
+ if(!row)return;
+ if(!P57.news.basket.some(item=>item.id===id))return p57OpenNewsPreview(id,origin);
+ P57.news.basket=P57.news.basket.filter(item=>item.url!==row.url);
+ W65.sources=W65.sources.filter(source=>source.kind!=='news'||source.id!==row.url);
+ persist();render();
+ document.querySelector('[data-gx=p57-news-select][data-id="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
+}
+function p57OpenNewsPreview(id,origin){
+ const row=p57FindNews(id);
+ if(!row)return;
+ const dialog=document.createElement('dialog');
+ dialog.className='fig-news-preview';
+ dialog.setAttribute('aria-labelledby','news-preview-title');
+ const request=new AbortController();
+ const excerptLimit=1800;
+ let article=null;
+ function paint(status,message=''){
+  const title=article?.title||row.title, publisher=article?.publisher||row.publisher;
+  const date=article?.published_at||row.publishedAt, timestamp=date&&Number.isFinite(Date.parse(date))?p57Time(date,true):'게재 시각 미확인';
+  const link=article?.url||row.url;
+  const canEnterExcerpt=status==='restricted'||status==='unavailable';
+  const content=status==='ready'
+   ? `<p class="fig-news-preview-label">${article.truncated?'기사 원문 발췌':'기사 원문'}</p><div class="fig-news-preview-text">${E(article.excerpt)}</div>`
+   : `<p role="${status==='loading'?'status':'alert'}">${E(message)}</p>`;
+  const form=canEnterExcerpt?`<form id="news-preview-excerpt-form" class="fig-news-excerpt-form">
+   <label for="news-preview-excerpt">기사 발췌 직접 입력</label>
+   <textarea id="news-preview-excerpt" aria-describedby="news-preview-excerpt-hint" rows="5" maxlength="${excerptLimit}" required placeholder="기사에서 읽은 문단을 여기에 드래그하거나 붙여넣으세요."></textarea>
+   <div class="fig-news-excerpt-help"><span id="news-preview-excerpt-hint">답변의 사용 근거에 직접 입력한 발췌로 표시됩니다.</span><output data-news-excerpt-count>0 / ${excerptLimit.toLocaleString('ko-KR')}</output></div>
+   <p data-news-excerpt-feedback role="status" hidden></p>
+  </form>`:'';
+  dialog.innerHTML=`<header><h2 id="news-preview-title">${E(title)}</h2><button type="button" data-news-preview-close aria-label="기사 미리보기 닫기">×</button></header>
+   <div class="fig-news-preview-body" tabindex="0" aria-label="기사 본문"><p class="fig-news-preview-meta">${E(publisher)} · ${E(timestamp)}</p>${content}${form}</div>
+   <footer><a href="${E(link)}" target="_blank" rel="noopener noreferrer">언론사에서 읽기 ↗</a>
+   <button ${canEnterExcerpt?'type="submit" form="news-preview-excerpt-form"':'type="button"'} data-news-preview-add ${status==='ready'?'':'disabled'}>이 기사를 근거로 추가</button></footer>`;
+  dialog.querySelector('[data-news-preview-close]').focus({preventScroll:true});
+  if(canEnterExcerpt)bindExcerptForm();
+ }
+ async function fetchPreview(fields={}){
+  const response=await fetch('/api/news/preview',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({...p57NewsSource(row),...fields}),signal:AbortSignal.any([request.signal,AbortSignal.timeout(30000)])});
+  if(response.status===401)throw new Error('로그인 후 다시 시도해 주세요.');
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||!data)throw new Error(typeof data?.detail==='string'?data.detail:'기사 근거를 불러오지 못했습니다.');
+  return data;
+ }
+ function bindExcerptForm(){
+  const form=dialog.querySelector('form');
+  const input=form.querySelector('textarea'),count=form.querySelector('[data-news-excerpt-count]');
+  const feedback=form.querySelector('[data-news-excerpt-feedback]'),add=dialog.querySelector('[data-news-preview-add]');
+  let saving=false;
+  function showFeedback(message){
+   feedback.textContent=message;
+   feedback.hidden=!message;
+  }
+  function syncInput(){
+   count.value=`${input.value.length.toLocaleString('ko-KR')} / ${excerptLimit.toLocaleString('ko-KR')}`;
+   add.disabled=saving||!input.value.trim();
+  }
+  input.addEventListener('input',()=>{showFeedback('');syncInput();});
+  input.addEventListener('dragover',event=>{
+   event.preventDefault();
+   if(event.dataTransfer)event.dataTransfer.dropEffect=Array.from(event.dataTransfer.types).includes('text/plain')?'copy':'none';
+  });
+  input.addEventListener('drop',event=>{
+   event.preventDefault();
+   if(saving)return;
+   const text=(event.dataTransfer?.getData('text/plain')||'').replace(/\r\n?/g,'\n').trim();
+   if(!text){showFeedback('기사에서 선택한 텍스트를 넣어 주세요.');return;}
+   const start=input.selectionStart,end=input.selectionEnd;
+   if(input.value.length-(end-start)+text.length>excerptLimit){
+    showFeedback('발췌는 1,800자 이내로 입력해 주세요.');return;
+   }
+   input.setRangeText(text,start,end,'end');
+   input.focus();showFeedback('');syncInput();
+  });
+  form.addEventListener('submit',async event=>{
+   event.preventDefault();
+   const excerpt=input.value.trim();
+   if(saving||!excerpt)return;
+   saving=true;input.readOnly=true;syncInput();showFeedback('기사 발췌를 추가하는 중입니다.');
+   try{
+    const data=await fetchPreview({user_excerpt:excerpt});
+    if(request.signal.aborted)return;
+    if(data.status!=='ready'||data.content_status!=='user_excerpt'||!data.preview_id)throw new Error(data.message||'기사 발췌를 추가하지 못했습니다.');
+    if(p57AddNewsPreview(row,data))dialog.close();
+    else showFeedback('선택한 기사 중 하나를 해제한 뒤 다시 추가해 주세요.');
+   }catch(error){
+    if(!request.signal.aborted)showFeedback(error.name==='TimeoutError'?'기사 조회 시간이 초과되었습니다.':error.message);
+   }finally{
+    saving=false;input.readOnly=false;syncInput();
+   }
+  });
+ }
+ dialog.addEventListener('click',event=>{
+  if(event.target.closest('[data-news-preview-close]'))dialog.close();
+  if(event.target.closest('[data-news-preview-add]')&&article&&p57AddNewsPreview(row,article))dialog.close();
+ });
+ dialog.addEventListener('close',()=>{
+  request.abort();dialog.remove();
+  const trigger=origin?.isConnected?origin:document.querySelector(`[data-gx="p57-news-open"][data-id="${CSS.escape(id)}"]`);
+  trigger?.focus({preventScroll:true});
+ },{once:true});
+ document.body.append(dialog);dialog.showModal();paint('loading','기사 원문을 불러오는 중입니다.');
+ fetchPreview()
+  .then(data=>{
+   if(request.signal.aborted)return;
+   if(data.status!=='ready'){paint(data.status,data.message||'기사 원문을 읽을 수 없습니다.');return;}
+   if(!data.preview_id||!data.excerpt||!/^https:\/\//.test(data.url||''))throw new Error('기사 원문 응답을 확인할 수 없습니다.');
+   article=data;paint('ready');
+  })
+  .catch(error=>{if(!request.signal.aborted)paint('unavailable',error.name==='TimeoutError'?'기사 조회 시간이 초과되었습니다.':error.message);});
+}
+function p57AddNewsPreview(row,article){
+ const existing=W65.sources.find(source=>source.kind==='news'&&source.id===row.url);
+ if(!existing&&W65.sources.filter(source=>source.kind==='news').length>=8){
+  gxToast('분석할 기사는 한 번에 최대 8건까지 선택할 수 있습니다.');return false;
+ }
+ const status=article.content_status==='user_excerpt'?'직접 입력한 발췌 · 새 토론에서 반영':'원문 확인 · 새 토론에서 반영';
+ const source={...p57NewsSource(row),title:article.title,preview_id:article.preview_id,status};
+ if(existing)Object.assign(existing,source);
+ else wsAdd(source);
+ P57.news.basket=P57.news.basket.filter(item=>item.url!==row.url);
+ P57.news.basket.push(row);
+ persist();render();
+ return true;
+}
 function p57NewsSend(){return wsNewDebate('news');}
 setInterval(()=>{if(document.hidden||GX.panel!=='sim'||P57.activePanel!=='news'||P57.news.busy)return;const news=P57.news;if(news.mode==='company'){if(news.companyUpdatedAt&&Date.now()-Date.parse(news.companyUpdatedAt)>300000)p57CompanyNewsRefresh();}else if(news.updatedAt&&Date.now()-Date.parse(news.updatedAt)>300000)p57NewsRefresh();},60000);
 function p57DocumentPanelData(){const d=P57.document;return {view:d.view,contentMode:d.contentMode,companyQuery:d.companyQuery,companyStatus:d.companyStatus,companies:d.companies,company:d.company,companyBusy:d.companyBusy,begin:d.begin,end:d.end,publicationType:d.publicationType,status:d.status,busy:d.busy,progress:d.progress,updatedAt:d.updatedAt,error:d.error,records:d.records,page:d.page,totalCount:d.totalCount,totalPage:d.totalPage,year:d.year,reportCode:d.reportCode,fsDiv:d.fsDiv,financials:d.financials,financialBusy:d.financialBusy,financialStatus:d.financialStatus,financialError:d.financialError,statementSection:d.statementSection,xbrlBusy:d.xbrlBusy,downloadBusy:d.downloadBusy,modal:d.modal};}
@@ -29552,7 +29685,8 @@ gxAction=function(action,el){
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-mode'){const mode=el.dataset.mode;if(['all','politics','economy','society','company'].includes(mode)){if(P57.news.mode!==mode)wsClearSourceSelection('news');P57.news.mode=mode;P57.news.publisher='';if(mode==='company'&&!P57.news.company)P57.news.company=S.stock;p57PaintData();if(mode==='company'&&P57.news.companyStatus==='idle')p57CompanyNewsRefresh();}return;}
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-refresh')return P57.news.mode==='company'?p57CompanyNewsRefresh():p57NewsRefresh();
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-company-refresh')return p57CompanyNewsRefresh();
- if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-select')return p57NewsToggle(el.dataset.id);
+ if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-select')return p57NewsToggle(el.dataset.id,el);
+ if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-open')return p57OpenNewsPreview(el.dataset.id,el);
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-send')return p57NewsSend();
  return p61GX(action,el);
 };
@@ -30579,23 +30713,12 @@ function wsVisibleSource(source,key=wsContext()){return key==='scenario'?source.
 function wsVisibleMessages(){return (S.chats.scenario||[]).filter(m=>m.kind!=='demo'&&(m.workspaceTab||'scenario')===wsContext());}
 function wsVisibleStatus(){return p62AgentStatus(wsRunForTab());}
 const wsRoles=()=>window.whatIfScenarioQuestionTargets(S.selectedRoles);
-function wsAdd(source){if(W65.sources.some(x=>x.kind===source.kind&&x.id===source.id))return;if(W65.sources.filter(x=>x.kind===source.kind).length>=8)return gxToast('자료는 종류별로 최대 8개까지 선택할 수 있습니다.');W65.sources.push({...source,status:'선택됨 · 새 토론에서 반영'});persist();}
+function wsAdd(source){if(W65.sources.some(x=>x.kind===source.kind&&x.id===source.id))return;if(W65.sources.filter(x=>x.kind===source.kind).length>=8)return gxToast('자료는 종류별로 최대 8개까지 선택할 수 있습니다.');W65.sources.push({status:'선택됨 · 새 토론에서 반영',...source});persist();}
 function wsClearSourceSelection(kind){W65.sources=W65.sources.filter(x=>x.kind!==kind);if(kind==='news')P57.news.basket=[];if(kind==='document')P57.document.autoReceipt=null;persist();}
-function wsSelection(key=wsContext()){return W65.sources.filter(source=>wsVisibleSource(source,key)).map(({kind,id,query='',category='economy'})=>({kind,id,query,category}));}
-const wsNewsToggle=p57NewsToggle;
-p57NewsToggle=function(id){
- const previous=P57.news.basket.some(row=>row.id===id);
- if(!previous&&W65.sources.filter(x=>x.kind==='news').length>=8)return gxToast('분석할 기사는 한 번에 최대 8건까지 선택할 수 있습니다.');
- wsNewsToggle(id);
- const row=P57.news.basket.find(x=>x.id===id);
- if(row)wsAdd({kind:'news',id:row.url,title:row.title,query:row.sourceQuery||'',category:row.category==='company'?'company':(['politics','economy','society'].includes(row.category)?row.category:'company')});
- else{
-  const item=[...P57.news.companyRows,...P57.news.topicRows].find(x=>x.id===id);
-  if(item&&!P57.news.basket.some(x=>x.url===item.url))W65.sources=W65.sources.filter(x=>x.kind!=='news'||x.id!==item.url);
- }
- persist();render();
- document.querySelector('[data-gx=p57-news-select][data-id="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
-};
+function wsSelection(key=wsContext()){
+ return W65.sources.filter(source=>wsVisibleSource(source,key))
+  .map(({kind,id,query='',category='economy',preview_id})=>({kind,id,query,category,...(preview_id?{preview_id}:{})}));
+}
 const wsStartLocks=new Map(),wsTokens=new Map();
 p62Start=async function(run){
  if(wsStartLocks.has(run.id))return wsStartLocks.get(run.id);
@@ -30644,7 +30767,7 @@ p62Event=function(run,event){
    const text=run.sourceResults.some(source=>source.content_status==='headline_only')?'원문을 읽을 수 없는 뉴스는 제목에 한해 답변합니다.':'일부 자료를 읽지 못했습니다. 확인된 자료를 기준으로 답변합니다.';
    S.chats.scenario.push({kind:'workspace-guidance',text,workspaceTab:run.workspaceTab,time:clock()});
   }
-  for(const x of W65.sources){const actual=run.sourceResults.find(y=>y.kind===x.kind&&y.id===x.id);if(actual)x.status=actual.status==='ready'?(actual.content_status==='headline_only'?'제목만 확인':'근거 준비 완료'):('반영 불가 · '+actual.reason);}
+  for(const x of W65.sources){const actual=run.sourceResults.find(y=>y.kind===x.kind&&y.id===x.id);if(actual)x.status=actual.status==='ready'?(actual.content_status==='headline_only'?'제목만 확인':actual.content_status==='user_excerpt'?'직접 입력한 발췌 · 근거 준비 완료':'근거 준비 완료'):('반영 불가 · '+actual.reason);}
  }
  const states={'debate.accepted':'토론 준비 중','debate.evidence_ready':'팀원이 답변을 작성 중입니다.','debate.round':'팀원이 답변을 작성 중입니다.','debate.completed':p.failed_roles?.length?'답변이 없는 팀원에게 다시 질문할 수 있습니다.':'','debate.failed':'토론을 시작하지 못했습니다. 다시 시도해 주세요.'};
  if(Object.hasOwn(states,event.type))run.workspaceStatus=states[event.type];
@@ -30692,7 +30815,7 @@ p62Poll=function(run){
 };
 const wsBubble=renderBubble;
 renderBubble=function(m){if(m.kind==='workspace-guidance')return `<article class="ws-summary is-moderator"><strong>뿌꾸 · 사회자</strong><p>${E(m.text)}</p></article>`;if(m.kind==='azure-status')return /^질문 전달 실패/.test(m.text||'')?'<p class="ws-question-error" role="status">질문을 보내지 못했습니다. 다시 보내 주세요.</p>':'';if(m.originalDeleted&&m.kind==='simulation')return '<article class="ws-summary"><strong>원본 삭제됨</strong><p>'+E(m.text||'이 분석 원본이 삭제되었습니다.')+'</p></article>';if(m.kind==='simulation'){const r=S.runs.find(x=>x.id===m.runId);return `<article class="ws-summary"><strong>스트레스테스트 계산 결과</strong><p>${r?.stressResult?.assets?E(r.stressResult.assets.length)+'종목 · '+E(r.stressResult.horizon_trading_days)+'거래일'+(r.stressMode==='portfolio'?' · 선택 보유분 입력 충격 손익 '+E(Math.round(r.stressResult.portfolio_hypothetical_pnl_krw).toLocaleString('ko-KR'))+'원':' · 종목별 수익률'):'분석 결과를 준비하고 있습니다.'}</p></article>`;}if(m.kind==='workspace-summary'){const d=m.details||{};return `<article class="ws-summary is-moderator"><img src="assets/portrait_host.png" alt=""><strong>사회자 종합</strong><p>${E(m.text)}</p><details><summary>합의·이견·다음 확인 조건</summary>${(d.agreements||[]).map(x=>`<p>합의: ${E(x.statement)}</p>`).join('')}${(d.disagreements||[]).map(x=>`<p>이견: ${E(x.issue)}</p>`).join('')}${(d.next_checks||[]).map(x=>`<p>${E(x)}</p>`).join('')}</details></article>`;}
- let html=wsBubble(m);if(m.originalDeleted)html=html.replace('</article>','<p class="text-note">원본 분석 삭제됨 · 보존된 당시 발언입니다.</p></article>');if(m.azureMessageId){const citations=(m.sources||[]).filter(x=>typeof x.value!=='number').map(x=>`<details><summary>${E(x.title||x.label||'인용 근거')}</summary><p>${E(x.excerpt||'')}</p>${/^https?:\/\//.test(x.url||'')?`<a href="${E(x.url)}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>`:''}${(x.citations||[]).filter(y=>/^https?:\/\//.test(y.url||'')).map(y=>`<a href="${E(y.url)}" target="_blank" rel="noopener noreferrer">${E(y.title||'출처')}</a>`).join('')}</details>`).join('');const metricCount=(m.sources||[]).filter(x=>typeof x.value==='number'&&Number.isFinite(x.value)).length,citeCount=(m.sources||[]).filter(x=>typeof x.value!=='number').length;html=html.replace('</article>',`<div class="ws-citations"><span>${E(({first:'초기 의견',agree:'동의',disagree:'반론',partial:'일부 동의',revise:'의견 수정'})[m.stance]||'')} · ${E(m.serverTime?new Date(m.serverTime).toLocaleString('ko-KR'):m.time)}</span>${metricCount||citeCount?`<details class="ws-used-evidence" data-msg="${E(m.azureMessageId)}"><summary>사용 근거 보기 <small>이 답변 기준 · 수치 ${metricCount} · 출처 ${citeCount}</small></summary>${window.whatIfScenarioEvidenceTable(m.sources||[])}${citations}</details>`:'<small class="ws-no-evidence">이 답변에 인용된 근거 없음</small>'}</div></article>`);}return html;
+ let html=wsBubble(m);if(m.originalDeleted)html=html.replace('</article>','<p class="text-note">원본 분석 삭제됨 · 보존된 당시 발언입니다.</p></article>');if(m.azureMessageId){const citations=(m.sources||[]).filter(x=>typeof x.value!=='number').map(x=>`<details><summary>${E(x.title||x.label||'인용 근거')}</summary>${x.publisher?`<small>${E(x.publisher)}${x.published_at&&Number.isFinite(Date.parse(x.published_at))?' · '+E(p57Time(x.published_at,true)):''}</small>`:''}${x.content_status==='user_excerpt'?'<small class="ws-citation-origin">직접 입력한 기사 발췌</small>':''}<p class="ws-citation-excerpt">${E(x.excerpt||'')}</p>${/^https?:\/\//.test(x.url||'')?`<a href="${E(x.url)}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>`:''}${(x.citations||[]).filter(y=>/^https?:\/\//.test(y.url||'')).map(y=>`<a href="${E(y.url)}" target="_blank" rel="noopener noreferrer">${E(y.title||'출처')}</a>`).join('')}</details>`).join('');const metricCount=(m.sources||[]).filter(x=>typeof x.value==='number'&&Number.isFinite(x.value)).length,citeCount=(m.sources||[]).filter(x=>typeof x.value!=='number').length;html=html.replace('</article>',`<div class="ws-citations"><span>${E(({first:'초기 의견',agree:'동의',disagree:'반론',partial:'일부 동의',revise:'의견 수정'})[m.stance]||'')} · ${E(m.serverTime?new Date(m.serverTime).toLocaleString('ko-KR'):m.time)}</span>${metricCount||citeCount?`<details class="ws-used-evidence" data-msg="${E(m.azureMessageId)}"><summary>사용 근거 보기 <small>이 답변 기준 · 수치 ${metricCount} · 출처 ${citeCount}</small></summary>${window.whatIfScenarioEvidenceTable(m.sources||[])}${citations}</details>`:'<small class="ws-no-evidence">이 답변에 인용된 근거 없음</small>'}</div></article>`);}return html;
 };
 function wsMountGlobal(){
  document.querySelectorAll('.ws-global-host,.ws-global-launcher').forEach(el=>el.remove());
@@ -30925,7 +31048,7 @@ async function wsStartSourceDebate(context){
   return gxToast('현재 답변이 끝난 뒤 새 토론을 시작할 수 있습니다.');
  const run=wsSourceRun(context,true);
  if(!run)return;
- try{await p62Start(run);}catch{run.azureStatus='failed';persist();render();gxToast('토론을 시작하지 못했습니다. 다시 시도해 주세요.');}
+ try{await p62Start(run);}catch(error){run.azureStatus='failed';persist();render();gxToast(error.message||'토론을 시작하지 못했습니다. 다시 시도해 주세요.');}
 }
 function wsResearchRun(fresh=false){
  if(fresh||!W65.researchRun)W65.researchRun={id:'research-'+crypto.randomUUID(),research:true,at:new Date().toISOString(),conditions:{},azureStatus:'ready',azureScope:'독립 리서치 · 엔진 결과 연결 없음',autoSummary:false};

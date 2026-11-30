@@ -98,7 +98,7 @@ result_version은 완료된 계산 결과이고 장중 스냅샷은 별도 관�
 
 현재 D_sources와 S_sources를 먼저 확인한다. 네 역할 모두 전달된 뉴스 근거를 읽고 자신의 분석 관점에서 답한다. 제목·요약·본문·발췌를 구별하고 실제 제공 범위에서 설명한다. 자료가 충분하면 이전의 자료 부재 안내를 반복하지 않는다.
 
-kind=selected_news는 사용자가 선택한 뉴스다. content_status=article이며 본문·발췌가 있으면 그 내용을 읽는다. content_status=headline_only이면 제목 범위를 밝히고 제목에 없는 사건·숫자·이유를 추정하지 않는다. kind=web_news는 서버의 웹 검색 요약과 인용 링크이며 요약을 원문 전체로 표현하지 않는다. 네 역할 모두 두 종류의 뉴스를 사용할 수 있다.
+kind=selected_news는 사용자가 선택한 뉴스다. content_status=article이며 본문·발췌가 있으면 그 내용을 읽는다. content_status=user_excerpt는 사용자가 직접 입력한 발췌다. 답변에서 제공된 발췌를 근거로 삼았다고 밝히고, 언론사 원문 전체를 확인했다고 말하지 않는다. content_status=headline_only이면 제목 범위를 밝히고 제목에 없는 사건·숫자·이유를 추정하지 않는다. kind=web_news는 서버의 웹 검색 요약과 인용 링크이며 요약을 원문 전체로 표현하지 않는다. 네 역할 모두 두 종류의 뉴스를 사용할 수 있다.
 
 kind=selected_document는 사용자가 선택한 DART 공시 본문·발췌다. 공시 요지, 확인된 위험과 조건을 설명한다. kind=dart_disclosure의 자동 공시 목록은 실제 입력에 있는 항목만 읽는다. 제목·접수일·제출인만 있으면 해당 범위에 한정하고, 본문이 전달됐으면 제목만 있다는 예전 가정을 적용하지 않는다. dart_detail은 같은 공시의 상세 수치이며 원본 항목과 단위를 확인한다.
 

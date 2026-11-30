@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Protocol
 
 from psycopg.types.json import Jsonb
@@ -23,6 +23,7 @@ class Store(Protocol):
     async def update_debate(self, debate_id: str, **fields) -> None: ...
     async def save_bundle(self, bundle: dict) -> None: ...
     async def get_bundle(self, evidence_bundle_id: str) -> Optional[dict]: ...
+    async def get_news_preview(self, preview_id: str, user_id: str, source_url: str) -> Optional[dict]: ...
     async def get_message(self, message_id: str) -> Optional[dict]: ...
     async def list_messages(self, debate_id: str) -> list[dict]: ...
     async def save_message(self, msg: dict, event_type: str, event_payload: dict) -> None: ...
@@ -35,6 +36,16 @@ class Store(Protocol):
 class MemoryStore:
     def __init__(self):
         self.debates, self.requests, self.bundles, self.messages, self.events = {}, {}, {}, {}, {}
+        self.news_previews = {}
+
+    async def save_news_preview(self, preview_id, user_id, source_url, article):
+        self.news_previews[preview_id] = (user_id, source_url, _now() + timedelta(hours=1), dict(article))
+
+    async def get_news_preview(self, preview_id, user_id, source_url):
+        record = self.news_previews.get(preview_id)
+        if record and record[:2] == (user_id, source_url) and record[2] > _now():
+            return dict(record[3])
+        return None
 
     async def ensure_debate(self, req):
         d = self.debates.setdefault(req.debate_id, {
@@ -169,6 +180,17 @@ class PostgresStore:
     async def get_bundle(self, evidence_bundle_id):
         row = await self._one("SELECT payload FROM evidence_bundle WHERE evidence_bundle_id=%s", (evidence_bundle_id,))
         return row["payload"] if row else None
+
+    async def save_news_preview(self, preview_id, user_id, source_url, article):
+        await self._exec("""INSERT INTO news_article_preview (preview_id, user_id, source_url, article)
+                            VALUES (%s,%s,%s,%s)""", (preview_id, user_id, source_url, Jsonb(article)))
+        await self._exec("DELETE FROM news_article_preview WHERE expires_at <= now()", ())
+
+    async def get_news_preview(self, preview_id, user_id, source_url):
+        row = await self._one("""SELECT article FROM news_article_preview
+                                WHERE preview_id=%s AND user_id=%s AND source_url=%s AND expires_at > now()""",
+                              (preview_id, user_id, source_url))
+        return row["article"] if row else None
 
     async def get_message(self, message_id):
         return await self._one("SELECT * FROM debate_message WHERE message_id=%s", (message_id,))

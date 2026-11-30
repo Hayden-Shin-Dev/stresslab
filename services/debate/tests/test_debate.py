@@ -533,7 +533,7 @@ def test_selected_news_reaches_roles_and_moderator_without_stress_run(monkeypatc
     url = "https://publisher.example/article"
     body = "원문에는 회사가 신규 설비 투자를 승인했다는 내용이 담겨 있습니다."
 
-    async def resolve(selections, snapshot):
+    async def resolve(selections, snapshot, **_):
         assert snapshot is None
         assert [item.id for item in selections] == [url]
         return [{"kind": "news", "id": url, "status": "ready", "title": "설비 투자",

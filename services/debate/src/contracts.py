@@ -52,6 +52,14 @@ class SourceSelection(BaseModel):
     id: str = Field(min_length=1, max_length=2048)
     query: str = Field(default="", max_length=40)
     category: Literal["politics", "economy", "society", "company"] = "economy"
+    preview_id: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+
+
+NEWS_EXCERPT_MAX_LENGTH = 1800
+
+
+class NewsPreviewBody(SourceSelection):
+    user_excerpt: Optional[str] = Field(default=None, max_length=NEWS_EXCERPT_MAX_LENGTH)
 
 
 class StartDebateBody(BaseModel):
