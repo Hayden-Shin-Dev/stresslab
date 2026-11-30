@@ -5,6 +5,7 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const number = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
+  const distanceNumber = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 });
   const won = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
   const date = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" });
   const percent = (value, suffix = "%") => Number.isFinite(value) ? number.format(value) + suffix : "—";
@@ -18,6 +19,50 @@
   const section = (title, content) => `<section class="detail-sheet"><h3>${esc(title)}</h3>${content}</section>`;
   const table = (headings, rows) => `<div class="detail-table"><table><thead><tr>${headings.map(label => `<th scope="col">${esc(label)}</th>`).join("")}</tr></thead><tbody>${rows.map(([first, ...cells]) => `<tr><th scope="row">${esc(first)}</th>${cells.map(cell => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   const cards = entries => `<dl class="detail-cards">${entries.map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>`;
+  const regimeNames = { bull: "상승장", sideways: "횡보장", bear: "폭락장" };
+  const regimeFeatures = {
+    kospi_ret_20d: "KOSPI 20일 수익률", kospi_ret_60d: "KOSPI 60일 수익률",
+    kospi_vol_20d_log: "KOSPI 20일 변동성", breadth_down_5d: "5일 하락 종목 비율",
+    avg_corr_60d: "60일 평균 상관", vix_log: "VIX", usdkrw_chg_20d: "원/달러 20일 변화율"
+  };
+
+  function regimeComparison(snapshot, selected) {
+    const similar = snapshot.similar || {}, query = similar.query_z || {};
+    const features = (similar.features || []).filter(feature =>
+      Number.isFinite(query[feature.id]) && Number.isFinite(selected.z?.[feature.id]));
+    const rows = features.map(feature => [regimeFeatures[feature.id] || feature.label || feature.id,
+      percent(query[feature.id], "σ"), percent(selected.z[feature.id], "σ")]);
+    const height = Math.max(120, features.length * 32 + 40);
+    const x = value => 185 + (Math.max(-3, Math.min(3, value)) + 3) * 77;
+    const plot = features.length ? `<svg viewBox="0 0 710 ${height}" class="detail-case-plot" role="img" aria-label="현재와 과거 시장 지표의 표준화 값 비교">
+      ${[-3,0,3].map(value => `<line x1="${x(value)}" x2="${x(value)}" y1="8" y2="${height-28}" class="detail-grid"/><text x="${x(value)}" y="${height-8}" text-anchor="middle">${value}σ</text>`).join("")}
+      ${features.map((feature,i) => `<text x="8" y="${28+i*32}">${esc(regimeFeatures[feature.id] || feature.label || feature.id)}</text><circle cx="${x(query[feature.id])}" cy="${24+i*32}" r="5" class="detail-baseline"/><circle cx="${x(selected.z[feature.id])}" cy="${24+i*32}" r="5" class="detail-conditional"/>`).join("")}
+    </svg><p class="detail-chart-key"><span>● 현재 시장</span><span>● 선택 과거 시기</span></p><p>0은 기준 평균, ±1은 1표준편차입니다. ±3 밖의 점은 끝에 표시하며 실제 값은 아래 표에서 확인합니다.</p>`
+      : "<p>이 시기의 지표 비교값이 제공되지 않았습니다.</p>";
+    return { plot, rows };
+  }
+
+  function regimeHistory(snapshot, selection, modelBasis) {
+    const similar = snapshot.similar || {};
+    const neighbors = (similar.neighbors || []).filter(row =>
+      typeof row.date === "string" && Number.isFinite(Date.parse(row.date)) && Number.isFinite(row.distance));
+    const basis = similar.asof || snapshot.as_of;
+    const notice = `<p>${esc(snapshot.notice || "확정 일별 자료를 바탕으로 한 시장국면 분석입니다.")}</p>`;
+    const sample = snapshot.data_mode === "synthetic_fixture" ? '<p role="status">샘플(합성) 데이터</p>' : "";
+    const context = `<p>시장국면 기준일 ${esc(basis || "제공되지 않음")}${modelBasis ? " · 시나리오 모델 기준일 " + esc(modelBasis) : ""}. KOSPI 시장 공통 지표를 비교합니다.</p>`;
+    if (!neighbors.length) return section("유사 시장 사례", sample + context + "<p>현재 시장국면 데이터에 유사 과거 시기가 없습니다.</p>" + notice);
+    const index = Math.min(selection, neighbors.length-1), selected = neighbors[index];
+    const comparison = regimeComparison(snapshot, selected);
+    const name = row => (row.regime_name || regimeNames[row.regime_code] || "제공되지 않음") +
+      (row.label_basis === "initial_in_sample" ? " · 초기 학습 구간" : "");
+    return `<h3 class="detail-heading">과거 구간과 현재 시장국면 비교</h3>${sample}${context}<div class="detail-history-layout">
+      ${section("비교할 과거 구간", `<div class="detail-case-list">${neighbors.map((row,i) => `<button type="button" data-detail-case="${i}" aria-pressed="${i===index}"><span>${i+1} · ${esc(row.date)}<small>${esc(name(row))}${Number.isFinite(row.regime_run_days) ? " · 지속 " + esc(row.regime_run_days) + "거래일" : ""}</small></span><b>거리 ${esc(distanceNumber.format(row.distance))}</b></button>`).join("")}</div>`)}
+      ${section("시장 지표 비교 (표준화 값)", comparison.plot)}
+    </div>${section("선택 구간의 조건 비교",
+      cards([["현재 국면",name(snapshot.current)],["과거 국면",name(selected)],["유사도 거리",distanceNumber.format(selected.distance)]]) +
+      table(["시장 지표","현재 (σ)","당시 관측 (σ)"],comparison.rows) +
+      `<p>${esc(similar.method || "시장 지표의 표준화 값으로 유사 시기를 비교합니다.")}</p>` + notice)}`;
+  }
 
   function comparison(asset) {
     const baseline = asset.baseline_model_return_pct, scenario = asset.scenario_return_pct;
@@ -108,13 +153,17 @@
     const history = new Map();
     let tab = 0, asset = assets[0], selectedCase = 0, request;
 
-    const similarityLink=config.openSimilarity?'<p><button type="button" data-detail-similarity>유사 시장 국면</button></p>':"";
+    const similarityLink=config.openSimilarity?'<p><button type="button" data-detail-similarity>시장국면 분석</button></p>':"";
     function renderHistory() {
       const panel = panels[1], code = asset?.asset_id;
       if (!code) { panel.innerHTML = "<p>시뮬레이션을 실행하면 관련 과거 자료를 확인할 수 있습니다.</p>"+similarityLink; return; }
       const record = history.get(code);
+      if (record?.snapshot) {
+        panel.innerHTML = regimeHistory(record.snapshot, selectedCase, data?.basisDate) + similarityLink;
+        return;
+      }
       const inline = Array.isArray(asset.historical_examples) ? asset.historical_examples : [];
-      const cases = (record?.cases || inline).filter(row =>
+      const cases = (record?.error ? [] : record?.cases || inline).filter(row =>
         typeof row.start==="string" && typeof row.end==="string" && Number.isFinite(row.actual_return_pct));
       if (record?.loading) { panel.innerHTML = '<p role="status">과거 사례를 불러오고 있습니다.</p>'; return; }
       if (cases.length) {
@@ -131,7 +180,7 @@
       const historyRows = quotes[code] || [];
       const first = historyRows[0], last = historyRows.at(-1);
       panel.innerHTML = section("유사 시장 사례", record?.error
-        ? '<p role="alert">과거 사례를 불러오지 못했습니다.</p><button type="button" data-detail-retry>다시 조회</button>'
+        ? `<p role="alert">${esc(record.error)}</p><button type="button" data-detail-retry>다시 조회</button>`
         : "<p>이 실행 조건에서 확인할 수 있는 과거 사례가 없습니다.</p>")
         + (first && last ? section("실제 일별 종가", table(["관측 기간","최저 종가","최고 종가","마지막 종가"], [[
           date.format(new Date(first.at))+" ~ "+date.format(new Date(last.at)),
@@ -139,21 +188,28 @@
         ]])) : "");
       panel.insertAdjacentHTML("beforeend",similarityLink);
     }
-    function loadCases() {
+    function loadCases(force = false) {
       const code = asset?.asset_id;
       if (!code || !historicalCases || history.has(code)) return;
       const controller=new AbortController();
       request?.abort();
       request=controller;
-      history.set(code,{ loading:true });
+      history.set(code,{ loading:true,controller });
       renderHistory();
-      historicalCases(code, AbortSignal.any([controller.signal,AbortSignal.timeout(30000)])).then(cases=>{
-        history.set(code,{ cases });
-      }).catch(()=>{
-        if (controller.signal.aborted) history.delete(code);
-        else history.set(code,{ error:true });
+      historicalCases(code, AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]), {force}).then(result=>{
+        if (controller.signal.aborted) return;
+        if (result?.kind === 'market-regime') history.set(code,{snapshot:result.snapshot});
+        else history.set(code,{cases:result});
+      }).catch(error=>{
+        if (controller.signal.aborted) {
+          if (history.get(code)?.controller === controller) history.delete(code);
+        }
+        else history.set(code,{ error:error.status===401||error.status===403
+          ? "로그인 후 시장국면 데이터를 다시 조회해 주세요."
+          : error.status===503 ? "시장국면 데이터가 아직 준비되지 않았습니다. 잠시 후 다시 조회해 주세요."
+          : "시장국면의 과거 사례를 불러오지 못했습니다. 다시 조회해 주세요." });
       }).finally(()=>{
-        if (dialog.open && asset?.asset_id===code) renderHistory();
+        if (request===controller && dialog.open && asset?.asset_id===code) renderHistory();
       });
     }
     function paint() {
@@ -181,6 +237,8 @@
       };
     });
     dialog.querySelector("select")?.addEventListener("change",event=>{
+      request?.abort();
+      if (history.get(asset?.asset_id)?.loading) history.delete(asset.asset_id);
       asset=assets.find(row=>row.asset_id===event.target.value);
       selectedCase=0;paint();
     });
@@ -195,8 +253,8 @@
       if(focus)panels[1].querySelector(`[data-detail-case="${selectedCase}"]${point?"[data-case-point]":":not([data-case-point])"}`)?.focus({preventScroll:true});
     }
     panels[1].onclick=event=>{
-      if(event.target.closest("[data-detail-similarity]"))return config.openSimilarity();
-      if(event.target.closest("[data-detail-retry]")){history.delete(asset.asset_id);loadCases();}
+      if(event.target.closest("[data-detail-similarity]")){dialog.close();return config.openSimilarity();}
+      if(event.target.closest("[data-detail-retry]")){history.delete(asset.asset_id);loadCases(true);}
       else chooseCase(event);
     };
     panels[1].onkeydown=event=>{

@@ -2688,8 +2688,9 @@ License: GPL-3+
 <script src="./assets/handoff-comparison.js"></script>
 <script src="./assets/handoff-archive.js"></script>
 <script src="./assets/handoff-settings.js"></script>
-<script src="./assets/scenario-analysis-detail.js?v=6.2-chat-history"></script>
-<script src="./assets/handoff-runtime.js?v=news-evidence-20261127-chat-release"></script>
+<script src="./assets/market-regime/market-regime-data.js?v=history-link-1"></script>
+<script src="./assets/scenario-analysis-detail.js?v=regime-history-1"></script>
+<script src="./assets/handoff-runtime.js?v=regime-history-1"></script>
 <script src="./assets/handoff-windows.js?v=chat-release"></script>
 <script src="./assets/handoff-history.js"></script>
 <script src="./assets/handoff-similarity.js?v=6.2-chat-history"></script>
@@ -2703,7 +2704,7 @@ License: GPL-3+
 <link rel="stylesheet" href="./assets/scenario-chat.css?v=chat-history">
 <link rel="stylesheet" href="./assets/market-regime/market-regime-tab.css?v=2">
 <script src="./assets/retro-fx.js?v=6.2-chat-history" defer></script>
-<script src="./assets/market-regime/market-regime-tab.js?v=2" defer></script>
+<script src="./assets/market-regime/market-regime-tab.js?v=regime-history-1" defer></script>
 <script src="../quote-monitor/market-state-feed.js"></script>
 <script>/* MIT License
 
@@ -29219,7 +29220,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches('.p57-market-table t
 const p57Render=render;render=function(){p57Render();if(GX.phase!=='game')return;S.appVersion='6.0.0';const root=document.querySelector('.ui56');if(!root)return;root.classList.add('ui57');const rail=root.querySelector('.gx-rail'),home=rail?.querySelector('[data-room=office]');if(home){const b=document.createElement('button');b.type='button';b.dataset.gx='p57-scenario-shortcut';h53Button(b,'scenario','시나리오 분석');b.setAttribute('aria-pressed',String(GX.panel==='sim'));home.after(b);b.inert=!!(GX.panel||S.modal||S.myroom.modal||GX.soundOpen);
  const regime=document.createElement('button');
  regime.type='button';regime.dataset.gx='market-regime-shortcut';
- h53Button(regime,'scenario','시나리오<br>국면');regime.title='시나리오 국면';regime.setAttribute('aria-label','시나리오 국면');
+ h53Button(regime,'scenario','시장국면<br>분석');regime.title='시장국면 분석';regime.setAttribute('aria-label','시장국면 분석');
  regime.querySelector('.h53-icon').outerHTML='<img src="./assets/market-regime-icon.png" class="p58-nav-icon" alt="">';
  if(GX.panel==='market-regime')regime.setAttribute('aria-current','page');
  regime.setAttribute('aria-pressed',String(GX.panel==='market-regime'));
@@ -29691,8 +29692,8 @@ function p63OpenAnalysisDetail(trigger){
   name:code=>ASSET_MASTER.find(asset=>asset.code===code)?.name||code,
   conditions:run?.inputSnapshot?.conditions||run?.conditions||S.sim,
   quotes:Object.fromEntries(Object.entries(p63EventHistory(handoff.codes(),'day')?.series||{})
-  .map(([code,rows])=>[code,rows.map(row=>({...row,at:p63TradeDate(row.at)}))])),openSimilarity:()=>handoffSimilarity.open(),news:run&&chart.approvedNews(run.newsScenarios,run),
-  historicalCases:run?.stressModel===WHATIF_CONDITIONAL_MODEL?(code,signal)=>handoff.historicalCases(run,code,signal):null
+  .map(([code,rows])=>[code,rows.map(row=>({...row,at:p63TradeDate(row.at)}))])),openSimilarity:()=>document.querySelector('[data-gx=market-regime-shortcut]')?.click(),news:run&&chart.approvedNews(run.newsScenarios,run),
+  historicalCases:run?.stressResult?(code,signal,options)=>handoff.historicalCases(run,code,signal,options):null
  });
 }
 const p63SizeObserver=new ResizeObserver(entries=>{
@@ -31116,7 +31117,7 @@ gxHotspots=function(){
   if(guide>=0)spots.splice(guide,1,officeActorSpot(P58.guide));
   for(const actor of GX.npcs)spots.push(officeActorSpot(actor));
  }
- if(GX.room==='office')spots.push({id:'regime',x:520,y:305,stand:[520,480],name:'시나리오 국면',kind:'regime'});
+ if(GX.room==='office')spots.push({id:'regime',x:520,y:305,stand:[520,480],name:'시장국면 분석',kind:'regime'});
  return spots.sort((first,second)=>officeDistance(first)-officeDistance(second));
 };
 gxNear=function(spot){
