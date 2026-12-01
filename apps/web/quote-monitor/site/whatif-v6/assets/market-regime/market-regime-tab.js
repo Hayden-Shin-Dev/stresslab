@@ -139,14 +139,9 @@
   function host() { var p = panel(); return p && p.querySelector('.gx-market-regime-content'); }
 
   function headHTML() {
-    var s = state.snap;
-    var mv = (s && s.model && s.model.model_version) || '', mm = /^regime-hmm-v(\d+)/.exec(mv);
-    var age = s ? ageDays(s.as_of) : null;
-    var meta = s ? '<span class="mrx-chip' + (age != null && age > 4 ? ' mrx-chip-old' : '') + '" title="직전 거래일 종가 기준 판정">기준일 ' + esc(day(s.as_of)) + (age != null ? ' · ' + (age === 0 ? '오늘' : age + '일 전') : '') + '</span>' +
-      '<span class="mrx-chip" title="' + esc(mv) + '">' + esc(mm ? '국면 모델 v' + mm[1] : (mv || '—')) + '</span>' : '';
     return '<div class="mrx-titlebar">' +
       '<div class="mrx-titlebar-name"><img src="./assets/market-regime-icon.png" alt="" class="mrx-title-icon"><span>WHAT IF · 시장국면</span></div>' +
-      '<div class="mrx-titlebar-tools">' + meta +
+      '<div class="mrx-titlebar-tools">' +
       '<button type="button" class="mrx-title-btn" data-mrx-action="reload" title="다시 불러오기" aria-label="다시 불러오기">↻</button>' +
       '<button type="button" class="mrx-title-btn" data-mrx-action="close" title="닫기" aria-label="시장국면 닫기">×</button></div></div>' +
       '<div class="mrx-tabs" role="tablist" aria-label="시장국면 보기">' + TABS.map(function (t) {
