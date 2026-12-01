@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from typing import Any, Optional
 
 ALL = ["macro", "market", "risk", "portfolio"]
@@ -285,8 +286,96 @@ DISCLOSURE_ROLES = ["market", "risk", "portfolio"]
 NEWS_ROLES = list(ALL)
 
 
+def _add_regime(b: _Builder, snap: dict) -> dict:
+    version, as_of, current = snap["snapshot_version"], snap["as_of"], snap["current"]
+    names = {row["code"]: row["name"] for row in snap.get("regimes", [])}
+    pending = current.get("pending_switch") or {}
+    model = snap.get("model") or {}
+    direction_rules = model.get("labeling") == "direction_v2"
+    title = f"시장국면 스냅샷 · {as_of}"
+    excerpt = [
+        f"기준 거래일 {as_of} · 스냅샷 {version} · 확정 일별 자료",
+        f"현재 확정 국면: {current.get('regime_name') or names.get(current.get('regime_code'), '미제공')}",
+        f"현재 국면 시작일: {current.get('regime_since') or '미제공'}",
+        f"판정 구간: {'순차 검증' if current.get('label_basis') == 'walk_forward' else '초기 학습 구간' if current.get('label_basis') == 'initial_in_sample' else '미제공'}",
+        f"전환 확인 중: {pending.get('to_name') or names.get(pending.get('to_code'), '해당 없음')}",
+        f"모델: {model.get('model_version') or '미제공'} · {model.get('method') or '방법 미제공'}",
+    ]
+    if direction_rules:
+        state = current.get("vol_state") or {}
+        excerpt.append(f"현재 변동성 상태: {state.get('name') or '미제공'}. 확정 국면 라벨은 방향 규칙으로 표시됩니다.")
+    warnings = (snap.get("quality") or {}).get("warnings") or []
+    excerpt.extend(f"자료 경고: {str(warning)[:240]}" for warning in warnings[:4])
+    b.add_s(version, title, "\n".join(excerpt), ALL, "", kind="selected_regime",
+            content_status="snapshot", published_at=as_of)
+    source_id = b.s[-1]["id"]
+
+    def number(metric, label, value, unit, horizon="확정 일별 자료"):
+        if type(value) in (int, float) and math.isfinite(value):
+            b.add_d(f"regime_{metric}", value, unit, ALL, f"regime/{version}/{metric}",
+                    label=label, horizon=horizon, quality="valid", source_ref=source_id)
+
+    probabilities = current.get("probabilities") or {}
+    if direction_rules:
+        state = current.get("vol_state") or {}
+        number("vol_confidence", "현재 변동성 상태의 HMM 확률", state.get("probability"), "ratio")
+        vol_probabilities = current.get("vol_probabilities") or {
+            "low": probabilities.get("bull"), "mid": probabilities.get("sideways"), "high": probabilities.get("bear"),
+        }
+        for code, label in (("low", "저변동"), ("mid", "중변동"), ("high", "고변동")):
+            number(f"vol_probability_{code}", f"{label} 상태의 HMM 확률", vol_probabilities.get(code), "ratio")
+    else:
+        number("confidence", "현재 확정 국면의 모델 확률", current.get("confidence"), "ratio")
+        for code, value in probabilities.items():
+            if code in names:
+                number(f"probability_{code}", f"{names[code]} 현재 상태 모델 확률", value, "ratio")
+    number("days", "현재 국면 지속 거래일", current.get("days_in_regime"), "거래일")
+    number("changes_252d", "최근 252거래일 국면 전환 횟수", current.get("changes_last_252d"), "회")
+    number("switch_days", "전환 후보 연속 거래일", pending.get("consecutive_days"), "거래일")
+    number("switch_required", "전환 확정 필요 거래일", pending.get("required_days"), "거래일")
+    for indicator in (current.get("indicators") or [])[:20]:
+        metric, label = indicator["id"], indicator["label"]
+        number(f"indicator_{metric}", label, indicator.get("value"), indicator.get("unit") or "")
+        if metric != "kospi_close":
+            number(f"percentile_{metric}", f"{label} 과거 백분위", indicator.get("percentile"), "%")
+
+    for summary in (snap.get("summary") or [])[:3]:
+        code = summary.get("regime_code")
+        name = summary.get("regime_name") or names.get(code, code)
+        for key, label, unit in (
+            ("day_share", "관측일 비중", "ratio"), ("avg_run_days", "평균 지속 기간", "거래일"),
+            ("ann_return_pct", "연환산 과거 수익률", "%"), ("ann_vol_pct", "연환산 과거 변동성", "%"),
+        ):
+            number(f"summary_{code}_{key}", f"{name} · {label}", summary.get(key), unit, "스냅샷 과거 표본")
+
+    transitions = snap.get("transitions") or {}
+    order = transitions.get("order") or []
+    matrix = transitions.get("daily_frequency") or []
+    for origin, row in zip(order[:3], matrix[:3]):
+        for target, value in zip(order[:3], row[:3]):
+            if origin in names and target in names:
+                number(f"transition_{origin}_{target}", f"과거 빈도 · {names[origin]} → {names[target]}",
+                       value, "ratio", "과거 인접 거래일")
+
+    neighbors = (snap.get("similar") or {}).get("neighbors") or []
+    if neighbors:
+        lines = ["시장 지표가 가까웠던 과거 날짜와 당시 판정입니다. 이후 수익률은 제공되지 않습니다."]
+        for row in neighbors[:5]:
+            name = row.get("regime_name") or names.get(row.get("regime_code"), "미제공")
+            date = row.get("date") or "날짜 미제공"
+            basis = {"walk_forward": "순차 검증", "initial_in_sample": "초기 학습 구간"}.get(row.get("label_basis"), "판정 구간 미제공")
+            lines.append(f"{date} · {name} · {basis}")
+            number(f"similar_{date}_distance", f"{date} 유사도 거리", row.get("distance"), "표준화 거리", "유사 과거 날짜")
+        b.add_s(f"{version}/similar", "시장국면 유사 과거 날짜", "\n".join(lines), ALL, "",
+                kind="selected_regime", content_status="snapshot", published_at=as_of)
+
+    return {"kind": "regime", "id": version, "title": title, "status": "ready",
+            "content_status": "snapshot", "source_id": source_id, "published_at": as_of}
+
+
 def build_bundle(debate_id: str, stress_run: dict, snapshot: Optional[dict],
-                 disclosures: Optional[dict] = None, news: Optional[dict] = None, selected: Optional[list[dict]] = None) -> dict:
+                 disclosures: Optional[dict] = None, news: Optional[dict] = None, selected: Optional[list[dict]] = None,
+                 *, regime: Optional[dict] = None) -> dict:
     run_id = stress_run["run_id"]
     all_assets = sorted(stress_run.get("assets", []), key=_holding, reverse=True)
     omitted = [a["asset"] for a in all_assets[MAX_ASSETS:]]
@@ -442,6 +531,9 @@ def build_bundle(debate_id: str, stress_run: dict, snapshot: Optional[dict],
                 search_queries=it["search_queries"], search_query_urls=it["search_query_urls"])
 
     selected_status = []
+    if regime is not None:
+        b.as_of = regime["as_of"]
+        selected_status.append(_add_regime(b, regime))
     for item in selected or []:
         status = {k: v for k, v in item.items() if k != "excerpt"}
         if item.get("status") == "ready" and item.get("excerpt"):

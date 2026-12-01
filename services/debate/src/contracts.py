@@ -48,7 +48,7 @@ class UserQuestion(BaseModel):
 
 class SourceSelection(BaseModel):
     """Identifiers only. Content is resolved by the server, never trusted from the browser."""
-    kind: Literal["news", "document", "market"]
+    kind: Literal["news", "document", "market", "regime"]
     id: str = Field(min_length=1, max_length=2048)
     query: str = Field(default="", max_length=40)
     category: Literal["politics", "economy", "society", "company"] = "economy"

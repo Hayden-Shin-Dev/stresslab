@@ -2681,7 +2681,7 @@ License: GPL-3+
  Public License version 3 can be found in "/usr/share/common-licenses/GPL-3".
  -->
 <script src="./assets/scenario-window.js?v=news-selection"></script>
-<script src="./assets/scenario-workspace.js?v=chat-history"></script>
+<script src="./assets/scenario-workspace.js?v=regime-chat"></script>
 <script src="./assets/private-daily-reports.js?v=1"></script>
 <link rel="stylesheet" href="./assets/scenario-workspace.css?v=chat-release">
 <script src="./assets/scenario-stress-chart.js?v=chat-history"></script>
@@ -2691,7 +2691,7 @@ License: GPL-3+
 <script src="./assets/market-regime/market-regime-data.js?v=history-link-1"></script>
 <script src="./assets/scenario-analysis-detail.js?v=regime-history-1"></script>
 <script src="./assets/handoff-runtime.js?v=news-selection"></script>
-<script src="./assets/handoff-windows.js?v=chat-release"></script>
+<script src="./assets/handoff-windows.js?v=regime-chat"></script>
 <script src="./assets/handoff-history.js"></script>
 <script src="./assets/handoff-similarity.js?v=6.2-chat-history"></script>
 <link rel="stylesheet" href="./assets/handoff-common.css">
@@ -2701,10 +2701,10 @@ License: GPL-3+
 <link rel="stylesheet" href="./assets/retro-modern.css?v=news-selection">
 <link rel="stylesheet" href="./assets/private-service.css?v=1">
 <link rel="stylesheet" href="./assets/scenario-controls.css">
-<link rel="stylesheet" href="./assets/scenario-chat.css?v=chat-history">
+<link rel="stylesheet" href="./assets/scenario-chat.css?v=regime-chat">
 <link rel="stylesheet" href="./assets/market-regime/market-regime-tab.css?v=2">
 <script src="./assets/retro-fx.js?v=6.2-chat-history" defer></script>
-<script src="./assets/market-regime/market-regime-tab.js?v=regime-history-1" defer></script>
+<script src="./assets/market-regime/market-regime-tab.js?v=regime-chat" defer></script>
 <script src="../quote-monitor/market-state-feed.js"></script>
 <script>/* MIT License
 
@@ -27737,6 +27737,7 @@ function wsConversationData(){
   selectedRoles:S.selectedRoles,...history,deferHistory:wsDeferHistory,renderMessage:renderBubble,
   agentStatus:wsVisibleStatus(),draft:S.drafts[wsContext()]||'',chatMin:GX.chatMin,run,
   workspace:{...(S.workspace||{}),conversationRun:wsRunForTab(),
+   regimeStatus:wsRegimeStatus,regimeView:GX.panel==='market-regime',
    sources:(S.workspace?.sources||[]).flatMap((source,index)=>wsVisibleSource(source)?[{...source,index}]:[])}
  };
 }
@@ -27752,7 +27753,7 @@ function wsScenarioData(){return {
 gxFeatureHTML=function(){
  window.whatIfScenarioActive=()=>GX.panel==='sim'||!!S.workspace?.globalOpen;
  if(GX.panel==='sim')return window.whatIfScenarioWindow(wsScenarioData());
- if(GX.panel==='market-regime')return '<section id="market-regime-panel" class="gx-market-regime" aria-label="시장국면" tabindex="0"><div class="gx-market-regime-content"></div></section>';
+ if(GX.panel==='market-regime')return '<section id="market-regime-panel" class="gx-market-regime" aria-label="시장국면" tabindex="0"><div class="gx-market-regime-content"></div><div class="ws-regime-chat-slot"></div></section>';
  if(!GX.panel)return '';let content='',title='';P41.featureRendering=true;
  try{
   if(GX.panel==='sim'){title='시나리오 분석';content=S.detailPage?analysisPage():scenario();}
@@ -29517,7 +29518,11 @@ p49Loading=function(){p59Loading();const page=document.querySelector('.p49-loadi
 function p59OpenScenario(){if(GX.panel!=='sim'){W65.tool=null;W65.chatTab='scenario';P63.zoom=false;}window.whatIfScenarioForceDynamic=false;P55.active='agent';P41.tab='agent';M48.view='room';GX.chat=false;GX.chatMin=false;return gxOpen('sim');}
 function openMarketRegime(){
  GX.chat=false;
+ W65.chatTab='regime';
+ W65.regimeChatOpen=true;
  gxOpen('market-regime');
+ handoffWindows?.restoreAgent();
+ void wsLoadRegimeSource();
  document.querySelector('#market-regime-panel')?.focus({preventScroll:true});
 }
 const p59GX=gxAction;
@@ -30789,7 +30794,41 @@ const p64Poll=p57Poll;p57Poll=async function(...args){
 S.portfolioLots=[];render();p64Load();
 // Chat workspace: explicit evidence selection, immutable debate sessions, server events.
 const W65=S.workspace||(S.workspace={sources:[]});delete W65.target;W65.tool=null;W65.globalOpen=false;W65.chatTab='scenario';
-function wsContext(){return ['news','document'].includes(S.workspace?.chatTab)?S.workspace.chatTab:'scenario';}
+function wsContext(){return ['news','document','regime'].includes(S.workspace?.chatTab)?S.workspace.chatTab:'scenario';}
+let wsRegimeSource=null, wsRegimePending=null, wsRegimeStatus='';
+function wsShowRegimeStatus(message){
+ wsRegimeStatus=message;
+ const status=document.querySelector('.ws-chat-redesign[data-chat-tab="regime"] .ws-regime-status');
+ if(status)status.textContent=message;
+}
+function wsApplyRegimeSnapshot(snapshot){
+ if(snapshot?.data_mode!=='fabric_gold'||!snapshot.snapshot_version||!snapshot.as_of){
+  wsRegimeSource=null;
+  wsShowRegimeStatus('실제 시장국면 자료가 게시되면 분석할 수 있습니다.');
+  return;
+ }
+ wsRegimeSource={kind:'regime',id:snapshot.snapshot_version};
+ const name=snapshot.current?.regime_name;
+ wsShowRegimeStatus('기준일 '+snapshot.as_of+(name?' · '+name:'')+' · 확정 일별 자료');
+}
+function wsLoadRegimeSource(){
+ if(GX.panel==='market-regime'&&new URLSearchParams(location.search).get('mrx')==='sample'){
+  wsApplyRegimeSnapshot(null);
+  wsShowRegimeStatus('샘플 화면입니다. 실제 시장국면 자료에서 분석할 수 있습니다.');
+  return;
+ }
+ if(!wsRegimePending){
+  if(!wsRegimeSource)wsShowRegimeStatus('시장국면 자료를 불러오는 중입니다.');
+  wsRegimePending=window.whatIfMarketRegimeData.load().then(wsApplyRegimeSnapshot).catch(error=>{
+   if(!wsRegimeSource)wsShowRegimeStatus(error.status===401||error.status===403
+    ?'로그인하면 시장국면 자료를 분석할 수 있습니다.':'시장국면 자료를 불러오지 못했습니다. 다시 시도해 주세요.');
+  }).finally(()=>{wsRegimePending=null;});
+ }
+ return wsRegimePending;
+}
+document.addEventListener('whatif:market-regime-snapshot',event=>{
+ if(GX.panel==='market-regime'&&event.detail?.data_mode==='fabric_gold')wsApplyRegimeSnapshot(event.detail);
+});
 const wsSourceRuns=new Map(Object.entries(W65.sourceRuns||{}));
 function wsRunForTab(){return wsContext()==='scenario'?(currentRun()||W65.researchRun):
  wsSourceRuns.get(wsContext())?.run;}
@@ -30805,6 +30844,7 @@ function wsToggleSource(source){
 }
 function wsClearSourceSelection(kind){W65.sources=W65.sources.filter(x=>x.kind!==kind);if(kind==='document')P57.document.autoReceipt=null;persist();}
 function wsSelection(key=wsContext()){
+ if(key==='regime')return wsRegimeSource?[wsRegimeSource]:[];
  return W65.sources.filter(source=>wsVisibleSource(source,key))
   .map(({kind,id,query='',category='economy',preview_id})=>({kind,id,query,category,...(preview_id?{preview_id}:{})}));
 }
@@ -30911,10 +30951,16 @@ function wsMountGlobal(){
  document.querySelectorAll('.ws-global-host,.ws-global-launcher').forEach(el=>el.remove());
  if(['minutes','holdings'].includes(GX.panel))document.querySelector('.gx-chat-fab')?.remove();
  if(GX.phase!=='game'||['sim','minutes','holdings'].includes(GX.panel))return;
+ const regimeSlot=document.querySelector('#market-regime-panel .ws-regime-chat-slot');
+ if(regimeSlot){
+  document.querySelector('.gx-chat-fab')?.remove();
+  if(W65.regimeChatOpen)regimeSlot.innerHTML=window.whatIfScenarioConversation(wsConversationData());
+  return;
+ }
  if(GX.room!=='office'||GX.panel){
   const launcher=document.createElement('button');
   launcher.className='ws-global-launcher';launcher.type='button';launcher.dataset.ws='global-toggle';
-  launcher.textContent='뿌꾸 AI 챗봇';launcher.setAttribute('aria-expanded',String(!!W65.globalOpen));
+  window.whatIfPpukkuLauncher(launcher);launcher.setAttribute('aria-expanded',String(!!W65.globalOpen));
   document.body.append(launcher);
  }
  if(!W65.globalOpen)return;
@@ -30992,6 +31038,12 @@ document.addEventListener('click',event=>{const el=event.target.closest('[data-w
  if(action==='global-toggle'){if(GX.panel==='sim'){gxToast('오른쪽 자료·대화 패널을 이용하세요. 다른 공간에서도 이 버튼으로 열 수 있습니다.');return;}if(handoffWindows?.restoreAgent())return;W65.globalOpen=!W65.globalOpen;render();document.querySelector(W65.globalOpen?'.ws-global-host [data-ws=global-close]':'.ws-global-launcher')?.focus();return;}
  if(action==='global-close'){W65.globalOpen=false;render();document.querySelector('.ws-global-launcher')?.focus();return;}
  if(action==='linked-stress'){W65.globalOpen=false;gxOpen('sim');return;}
+ if(action==='choose-chat-source'){
+  if(!['news','document'].includes(el.dataset.context))return;
+  p59OpenScenario();
+  selectScenarioTab(el.dataset.context);
+  return;
+ }
  if(action==='start'){
   W65.discussionOpen=false;
   const context=wsContext();
@@ -31070,6 +31122,16 @@ function selectLiveTab(key){
  document.querySelector('#live-tab-'+key)?.focus({preventScroll:true});
 }
 function selectScenarioTab(key,origin){
+ const fromChat=origin?.closest('.ws-chat-tabs');
+ if(fromChat&&(key==='regime'||GX.panel==='market-regime')){
+  if(W65.chatTab!==key){
+   W65.chatTab=key;W65.discussionOpen=false;
+   wsPaintConversation();
+  }
+  if(key==='regime')void wsLoadRegimeSource();
+  document.querySelector('#chat-tab-'+key)?.focus({preventScroll:true});
+  return;
+ }
  if(!['scenario','market','news','document'].includes(key))return;
  if(GX.panel!=='sim'){
   if(!origin?.closest('.ws-chat-tabs'))return;
@@ -31111,6 +31173,7 @@ document.addEventListener('keydown',event=>{
  else selectScenarioTab(tabs[next].dataset.workspaceTab,tab);
 });
 function wsAskForSource(context){
+ if(context==='regime'){void wsLoadRegimeSource();return;}
  const text=context==='news'?'선택한 뉴스가 없어요. 기사를 선택하면 분석해 드릴게요.':'선택한 공시가 없어요. 공시를 선택하면 분석해 드릴게요.';
  if(wsVisibleMessages().at(-1)?.text===text)return;
  S.chats.scenario.push({kind:'workspace-guidance',text,workspaceTab:context,time:clock()});
@@ -31224,10 +31287,10 @@ runSim=handoff.run;
 const handoffSendChat=sendChat;sendChat=function(key,text=S.drafts[key]){if(key==='scenario')return wsAsk(text,wsContext());return handoffSendChat(key,text);};
 handoffWindows=window.installWhatIfWindows({
  repaint:()=>render(),changed:()=>{persist();handoff.syncSettings();},active:()=>GX.phase==='game',authenticated:()=>!!taskIdentity||['127.0.0.1','localhost'].includes(location.hostname),
- keepAgent:()=>{W65.globalOpen=true;},openAnalysis:()=>p59OpenScenario(),
+ keepAgent:()=>{if(GX.panel==='market-regime')W65.regimeChatOpen=true;else W65.globalOpen=true;},openAnalysis:()=>p59OpenScenario(),
  minimize:()=>{GX.panel=null;W65.globalOpen=false;render();},
  closeAnalysis:()=>{handoff.cancel();W65.researchMode=true;W65.researchRun=null;GX.panel=null;W65.globalOpen=false;render();},
- closeAgent:()=>{W65.globalOpen=false;},
+ closeAgent:()=>{if(GX.panel==='market-regime')W65.regimeChatOpen=false;else W65.globalOpen=false;},
  notify:gxToast,
  status:()=>W65.researchMode?'독립 리서치':currentRun()?p62AgentStatus(currentRun()):'분석 준비',
  portfolioPanel:()=>{if(GX.phase!=='game')return null;const template=document.createElement('template');template.innerHTML=window.whatIfScenarioLiveMarketStatePanel({...p57LiveMarketStateData(),...p57PanelResult()});return template.content.firstElementChild;},

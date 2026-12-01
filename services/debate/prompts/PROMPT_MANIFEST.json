@@ -1,8 +1,8 @@
 {
-  "version": "V1.6-r13",
-  "based_on": "prompts-V1.6-r12.zip",
-  "source_sha256": "f725030145b594f203ac6a6b6e6b3c51e9a048d5951b0a9966186efc37ad9551",
-  "prompt_version": "p-6d4ed11d894c",
+  "version": "V1.6-r14",
+  "based_on": "prompts-V1.6-r13.zip",
+  "source_sha256": "4406ce800d27928cf394a56c024cfcb59463167a614d5b200fce53ca5f107035",
+  "prompt_version": "p-83d454a8c164",
   "active": [
     "roles/macro.md",
     "roles/market.md",
@@ -15,11 +15,11 @@
     "reference/news_review_system.md"
   ],
   "files": {
-    "roles/macro.md": "01c235add5e84355bb8a38e33213983664aa2326ba9d4d608f3857ecd631df22",
-    "roles/market.md": "bf0000fac1c5a7d00a749361832d7a63c960f9c98eccabf4ccbefc7068d2704b",
-    "roles/risk.md": "f781b666b12e1a35a308673bf6073c26c95646a0d353c57118324e32a4567a20",
-    "roles/portfolio.md": "08d8e6bea186d03ccf43e92afef23b91b4a731767de1cde9b6504f4d699844f5",
-    "moderator.md": "c96d04a2645200d22dbce39595eae125cc9f9ad03b454391ac39eb7d4444f445",
+    "roles/macro.md": "089c9e76986db12a9a0de6a1e0dccaa7fc31abc3ed966c2f9c7f7e47d0ffaca1",
+    "roles/market.md": "4bbb6134b16484836eb1659dc4b9d68b5788fe69989faa645a4c3df44d07861d",
+    "roles/risk.md": "9862a07e6a4959f045cc149f87f8e8b4cfc35d389d433952a2b9401885d0cfe8",
+    "roles/portfolio.md": "1b7d082835efc79c927cf9695fb406428fde5e7940538793ea6880dba71d3116",
+    "moderator.md": "0cad31ae5dbaf1c6f9d8c118aa82876d4b34aa78906566f0b1da6efdd1bd2fd2",
     "runtime_fallback/one_call_system.txt": "5043c9968f62cc164fcd40f35b852b0f822b6e16e4abce72524e6956c982edee",
     "reference/news_review_system.md": "501681418765519f67ee496c780bfd9182ca5df845b495551bd04bc99c8d1482"
   }

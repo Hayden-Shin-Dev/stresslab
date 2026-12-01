@@ -2,6 +2,12 @@
 (() => {
  const legacy=window.whatIfScenarioWindow;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const chatTabs=[['scenario','시나리오 분석','현재 시뮬레이션 결과 분석'],['news','뉴스','선택한 뉴스 분석'],
+  ['document','문서','선택한 문서 분석'],['regime','시장국면','시장국면 분석']];
+ window.whatIfPpukkuLauncher=button=>{
+  button.classList.add('ws-ppukku-launcher');
+  button.innerHTML='<img src="assets/ppukku_portrait.png" alt=""><span>뿌꾸 AI 챗봇</span>';
+ };
  const questionRoles={kim:'macro',yoon:'market',shin:'risk',kang:'portfolio'};
  const questionPools={
   scenario:[
@@ -21,6 +27,11 @@
    '이 문서로 확인할 수 없는 내용은 무엇인가요?', '앞서 공개된 자료와 비교할 항목은 무엇인가요?',
    '실적과 위험 요인을 나눠 설명해 주세요.', '결론을 뒷받침하는 문서의 대목을 알려 주세요.',
    '추가로 확인하면 좋을 공시나 자료는 무엇인가요?'
+  ],
+  regime:[
+   '현재 시장국면과 근거를 설명해 주세요.', '비슷한 과거 사례는 어떤 시기였나요?',
+   '확정 국면과 전환 후보의 차이는 무엇인가요?', '어떤 시장 지표가 눈에 띄나요?',
+   '과거 전이 빈도를 어떻게 해석해야 하나요?', '국면 판정의 한계는 무엇인가요?'
   ]
  };
  const suggestedQuestions=Object.fromEntries(Object.keys(questionPools).map(tab=>[tab,{slots:[0,1],next:2}]));
@@ -192,8 +203,7 @@
   const chips=(w.sources||[]).map((x,i)=>`<span class="ws-chip">${x.kind==='news'&&/^https:\/\//.test(x.id)?`<a href="${esc(x.id)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>`:x.kind==='document'?`<a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(x.id)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>`:esc(x.title)} <small class="ws-source-state is-${sourceState(x)[0]}" title="${esc(x.status||'선택됨')}"><b aria-hidden="true">${sourceState(x)[1]}</b> ${sourceState(x)[2]}</small><button type="button" data-ws="remove-source" data-index="${Number.isInteger(x.index)?x.index:i}" aria-label="${esc(x.title)} 근거 선택 취소">×</button></span>`).join('');
   const question=t.content.querySelector('.fig-chat-compose textarea');
   if(question){question.setAttribute('aria-label','상단에서 선택한 분석 에이전트에게 질문');question.placeholder='질문을 입력하세요';}
-  const chatTab=['news','document'].includes(w.chatTab)?w.chatTab:'scenario';
-  const chatTabs=[['scenario','시나리오 분석'],['news','뉴스'],['document','문서']];
+  const [chatTab,,analysisLabel]=chatTabs.find(([id])=>id===w.chatTab)||chatTabs[0];
   const figure=t.content.querySelector('.fig-chat-panel');
   figure.querySelector('.fig-chat-toolbar')?.remove();
   figure.querySelector('.fig-chat-shared-label')?.remove();
@@ -226,16 +236,18 @@
     ${chatTabs.map(([id,label])=>`<button type="button" role="tab" id="chat-tab-${id}" aria-controls="workspace-conversation" aria-selected="${chatTab===id}" tabindex="${chatTab===id?0:-1}" data-workspace-tab="${id}">${label}</button>`).join('')}
    </nav>
    <section class="ws-agent-view" id="workspace-conversation" role="tabpanel" aria-labelledby="chat-tab-${chatTab}">
+    ${chatTab==='regime'?'<p class="ws-regime-status" role="status">'+esc(w.regimeStatus||'시장국면 자료를 불러오는 중입니다.')+'</p>':''}
     <div class="ws-discussion-bar">
-     <button class="ws-chat-primary" type="button" data-ws="start">${chatTab==='scenario'?'현재 시뮬레이션 결과 분석':chatTab==='news'?'선택한 뉴스 분석':'선택한 문서 분석'}</button>
+     <button class="ws-chat-primary" type="button" data-ws="start">${analysisLabel}</button>
      ${discussionPicker(data.personas,data.selectedRoles)}
-    <details class="ws-source-tools" ${w.discussionOpen?'open':''}>
+    ${chatTab==='regime'?'':`<details class="ws-source-tools" ${w.discussionOpen?'open':''}>
      <summary aria-label="선택 자료" title="선택 자료"><img src="assets/scenario-ui/icons/document.svg" alt="">${w.sources?.length?` <span aria-label="선택 자료 ${w.sources.length}건">${w.sources.length}</span>`:''}</summary>
      <div class="ws-source-menu">
-      ${chatTab==='scenario'?'<button type="button" data-ws="market-add">시장 관측 추가</button>':''}
+      ${chatTab==='scenario'?'<button type="button" data-ws="market-add">시장 관측 추가</button>':
+       w.regimeView?'<button type="button" data-ws="choose-chat-source" data-context="'+chatTab+'">자료 선택 화면 열기</button>':''}
       <div class="ws-evidence" aria-label="선택한 자료">${chips||'<span class="ws-evidence-empty">선택한 자료 없음</span>'}</div>
      </div>
-    </details>
+    </details>`}
     </div>
     ${figure.outerHTML}
    </section>

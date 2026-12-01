@@ -23,6 +23,7 @@ class Store(Protocol):
     async def update_debate(self, debate_id: str, **fields) -> None: ...
     async def save_bundle(self, bundle: dict) -> None: ...
     async def get_bundle(self, evidence_bundle_id: str) -> Optional[dict]: ...
+    async def get_regime_snapshot(self, version: str) -> Optional[dict]: ...
     async def get_news_preview(self, preview_id: str, user_id: str, source_url: str) -> Optional[dict]: ...
     async def get_message(self, message_id: str) -> Optional[dict]: ...
     async def list_messages(self, debate_id: str) -> list[dict]: ...
@@ -37,6 +38,10 @@ class MemoryStore:
     def __init__(self):
         self.debates, self.requests, self.bundles, self.messages, self.events = {}, {}, {}, {}, {}
         self.news_previews = {}
+        self.regime_snapshots = {}
+
+    async def get_regime_snapshot(self, version):
+        return self.regime_snapshots.get(version)
 
     async def save_news_preview(self, preview_id, user_id, source_url, article):
         self.news_previews[preview_id] = (user_id, source_url, _now() + timedelta(hours=1), dict(article))
@@ -180,6 +185,13 @@ class PostgresStore:
     async def get_bundle(self, evidence_bundle_id):
         row = await self._one("SELECT payload FROM evidence_bundle WHERE evidence_bundle_id=%s", (evidence_bundle_id,))
         return row["payload"] if row else None
+
+    async def get_regime_snapshot(self, version):
+        return await self._one(
+            """SELECT snapshot_version, as_of, data_mode, payload_text, payload_sha256
+               FROM regime.snapshot WHERE snapshot_version=%s AND data_mode='fabric_gold'""",
+            (version,),
+        )
 
     async def save_news_preview(self, preview_id, user_id, source_url, article):
         await self._exec("""INSERT INTO news_article_preview (preview_id, user_id, source_url, article)

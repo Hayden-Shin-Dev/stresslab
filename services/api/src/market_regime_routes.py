@@ -7,8 +7,6 @@ DB는 공통 API의 기존 연결 풀(deps.reader.store)을 씁니다. 새 접�
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import json
 import logging
 import time
 from dataclasses import dataclass
@@ -16,6 +14,8 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
+
+from regime_snapshot import SnapshotRejected, validate_snapshot_row
 
 log = logging.getLogger("gateway.market_regime")
 
@@ -25,10 +25,6 @@ CACHE_SECONDS = 300
 DB_TIMEOUT_SECONDS = 5
 LATEST_SQL = ("SELECT snapshot_version, as_of, data_mode, payload_text, payload_sha256 FROM regime.snapshot "
               "WHERE data_mode = 'fabric_gold' ORDER BY as_of DESC, created_at DESC LIMIT 1")
-
-
-class SnapshotRejected(Exception):
-    """조회한 행을 쓸 수 없음. 메시지는 코드만 담습니다(DB 오류 내용은 응답에 넣지 않음)."""
 
 
 @dataclass(frozen=True)
@@ -49,23 +45,8 @@ class _Cache:
 
 
 def _validate(row) -> Snapshot:
-    if not row:
-        raise SnapshotRejected("NO_SNAPSHOT_ROWS")
-    text = row.get("payload_text")
-    if not isinstance(text, str):
-        raise SnapshotRejected("PAYLOAD_MISSING")
-    expected = (row.get("payload_sha256") or "").strip().lower()
-    if hashlib.sha256(text.encode("utf-8")).hexdigest() != expected:
-        raise SnapshotRejected("SNAPSHOT_SHA256_MISMATCH")
-    try:
-        payload = json.loads(text)
-    except ValueError:
-        raise SnapshotRejected("PAYLOAD_NOT_JSON") from None
-    if (not isinstance(payload, dict) or payload.get("schema") != "market_regime_snapshot"
-            or type(payload.get("schema_version")) is not int or payload.get("schema_version") != 1):
-        raise SnapshotRejected("SNAPSHOT_SCHEMA_UNSUPPORTED")
-    if row.get("data_mode") != "fabric_gold" or payload.get("data_mode") != "fabric_gold":
-        raise SnapshotRejected("SYNTHETIC_SNAPSHOT_REFUSED")
+    validate_snapshot_row(row)
+    text = row["payload_text"]
     as_of = row.get("as_of")
     return Snapshot(str(row["snapshot_version"]), as_of.isoformat() if hasattr(as_of, "isoformat") else str(as_of), text)
 
