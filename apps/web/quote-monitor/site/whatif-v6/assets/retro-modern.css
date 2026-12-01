@@ -1625,6 +1625,18 @@ html body .ws-scenario-overlay .scenario-source-panel .fig-doc-panel > :not(.fig
   text-decoration: none;
 }
 .scenario-source-panel .source-table .source-table-action { width: 32px; padding: 0; font-size: 18px; }
+.scenario-source-panel .source-table .source-news-title {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 4px 0;
+  color: #254d74;
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .scenario-source-panel .source-table .source-doc-detail { width: 64px; font-size: 13px; }
 .scenario-source-panel .source-table .source-open { padding-inline: var(--space-2); text-decoration: underline; text-underline-offset: 3px; }
 .scenario-source-panel .source-table :is(.source-table-action,.source-open):hover { background: #e9ecef; }
