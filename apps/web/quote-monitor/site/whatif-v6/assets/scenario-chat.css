@@ -75,14 +75,14 @@ html body .ws-chat-redesign > .handoff-window-bar button svg {
 .ws-chat-tabs {
   display: grid;
   flex: none;
-  grid-template-columns: 1.18fr 1fr 1fr;
+  grid-template-columns: minmax(0,1.3fr) repeat(2,minmax(0,.78fr)) minmax(0,1fr);
   gap: 5px;
   padding: 6px 8px;
   background: #e1e7d4;
   border-block-end: 1px solid #c7cfb6;
 }
 html body .ws-chat-redesign .ws-chat-tabs button:not(#_k),
-html body :is(.ws-scenario-overlay,.handoff-floating,.handoff-popup,.ws-global-host) .ws-chat-redesign .ws-discussion-bar button:not(#_k),
+html body :is(.ws-scenario-overlay,.handoff-floating,.handoff-popup,.ws-global-host,.ws-regime-chat-slot) .ws-chat-redesign .ws-discussion-bar button:not(#_k),
 html body .ws-chat-redesign .ws-quick-questions button:not(#_k) {
   border: 1px solid #9ca989 !important;
   border-radius: 6px !important;
@@ -93,7 +93,7 @@ html body .ws-chat-redesign .ws-quick-questions button:not(#_k) {
   padding: 5px 8px !important;
   font: 700 13px/1.2 Pretendard, 'Malgun Gothic', sans-serif !important;
 }
-html body :is(.ws-scenario-overlay,.handoff-floating,.handoff-popup,.ws-global-host) .ws-chat-redesign .ws-chat-tabs button[aria-selected=true]:not(#_k) {
+html body :is(.ws-scenario-overlay,.handoff-floating,.handoff-popup,.ws-global-host,.ws-regime-chat-slot) .ws-chat-redesign .ws-chat-tabs button[aria-selected=true]:not(#_k) {
   background: var(--chat-action) !important;
   color: #f3f7e9 !important;
   border-color: #3f5131 !important;
@@ -261,17 +261,105 @@ html body .ws-chat-redesign.ws-side-panel .fig-chat-compose textarea {
   border-radius: 6px !important;
   padding: 9px;
 }
-html body .ws-chat-redesign.ws-side-panel .fig-chat-compose button[data-action=send-chat]:not(#_k) {
+html body .ws-chat-redesign.ws-side-panel .fig-chat-compose button[data-ws=send-question]:not(#_k) {
   border: 1px solid #6f825b !important;
   border-radius: 6px !important;
-  background: var(--chat-action) !important;
-  color: white !important;
-  min-width: 36px !important;
+  background: #fbfcf4 !important;
+  color: #24301d !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
   padding: 5px !important;
 }
-.ws-chat-redesign .fig-chat-compose .fig-send-icon { width: 17px; height: 17px; filter: brightness(0) invert(1); }
+.ws-chat-redesign .fig-chat-compose .fig-send-icon { width: 20px; height: 20px; filter: brightness(0); }
 html body .handoff-taskbar::before { content: none; }
 html body .handoff-taskbar { justify-content: flex-end; }
+html body :is(.handoff-taskbar button,.ws-global-launcher).ws-ppukku-launcher:not(#_k) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px !important;
+  padding: 3px 10px 3px 5px !important;
+  border: 1px solid #5b6c46 !important;
+  border-radius: 7px !important;
+  background: #eff3e4 !important;
+  color: #263421 !important;
+  box-shadow: 0 1px 2px #25331e2b !important;
+  font-weight: 800 !important;
+}
+html body :is(.handoff-taskbar button,.ws-global-launcher).ws-ppukku-launcher:not(#_k):hover {
+  background: #dce7cc !important;
+}
+.ws-ppukku-launcher img {
+  inline-size: 27px;
+  block-size: 27px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.ws-regime-status {
+  margin: 0;
+  padding: 7px 9px 2px;
+  flex: none;
+  color: #37482f;
+  font-size: 12px;
+}
+html body .ws-chat-redesign[data-chat-tab="regime"] .ws-discussion-bar {
+  grid-template-columns: minmax(0,1.25fr) minmax(0,1fr);
+}
+#market-regime-panel.gx-market-regime {
+  --regime-taskbar-space: 58px;
+  top: calc((100dvh - var(--regime-taskbar-space)) / 2);
+  height: min(var(--scenario-window-height,100dvh), calc(100dvh - var(--regime-taskbar-space)));
+}
+#market-regime-panel:has(.ws-regime-chat-slot > .ws-side-panel) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(300px,38%);
+  gap: 10px;
+  padding: 10px;
+  overflow: hidden;
+}
+#market-regime-panel:has(.ws-regime-chat-slot > .ws-side-panel[data-dock="left"]) {
+  grid-template-columns: minmax(300px,38%) minmax(0,1fr);
+}
+#market-regime-panel:has(.ws-regime-chat-slot > .ws-side-panel[data-dock="left"]) .ws-regime-chat-slot { order: -1; }
+#market-regime-panel:has(.ws-regime-chat-slot > .ws-side-panel) .gx-market-regime-content {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ws-regime-chat-slot { min-width: 0; min-height: 0; }
+html body .ws-regime-chat-slot > .ws-side-panel {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  height: 100% !important;
+  min-height: 0 !important;
+  width: 100%;
+}
+html body .ws-regime-chat-slot > .ws-side-panel > .ws-agent-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+@media (max-width: 850px) {
+  #market-regime-panel:has(.ws-regime-chat-slot > .ws-side-panel) {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  #market-regime-panel:has(.ws-regime-chat-slot > .ws-side-panel) .gx-market-regime-content {
+    flex: 0 0 min(45dvh,460px);
+  }
+  .ws-regime-chat-slot:has(> .ws-side-panel) { flex: 0 0 max(500px,60dvh); }
+}
+@container ppukku-chat (max-width: 360px) {
+  html body .ws-chat-redesign .ws-chat-tabs button:not(#_k) {
+    min-width: 0;
+    padding-inline: 3px !important;
+    font-size: 12px !important;
+  }
+}
 @container ppukku-chat (max-width: 365px) {
   html body .ws-chat-redesign > .handoff-window-bar .handoff-window-actions { margin-inline-start: auto; }
 }

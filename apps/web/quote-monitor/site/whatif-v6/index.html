@@ -2680,8 +2680,8 @@ License: GPL-3+
  On Debian systems, the complete text of the GNU General
  Public License version 3 can be found in "/usr/share/common-licenses/GPL-3".
  -->
-<script src="./assets/scenario-window.js?v=news-article-preview"></script>
-<script src="./assets/scenario-workspace.js?v=chat-history"></script>
+<script src="./assets/scenario-window.js?v=news-selection"></script>
+<script src="./assets/scenario-workspace.js?v=regime-chat"></script>
 <script src="./assets/private-daily-reports.js?v=1"></script>
 <link rel="stylesheet" href="./assets/scenario-workspace.css?v=chat-release">
 <script src="./assets/scenario-stress-chart.js?v=chat-history"></script>
@@ -2690,21 +2690,21 @@ License: GPL-3+
 <script src="./assets/handoff-settings.js"></script>
 <script src="./assets/market-regime/market-regime-data.js?v=history-link-1"></script>
 <script src="./assets/scenario-analysis-detail.js?v=regime-history-1"></script>
-<script src="./assets/handoff-runtime.js?v=regime-history-1"></script>
-<script src="./assets/handoff-windows.js?v=chat-release"></script>
+<script src="./assets/handoff-runtime.js?v=news-selection"></script>
+<script src="./assets/handoff-windows.js?v=regime-chat"></script>
 <script src="./assets/handoff-history.js"></script>
 <script src="./assets/handoff-similarity.js?v=6.2-chat-history"></script>
 <link rel="stylesheet" href="./assets/handoff-common.css">
 <link rel="stylesheet" href="./assets/handoff-base.css">
 <link rel="stylesheet" href="./assets/handoff-windows.css">
 <link rel="stylesheet" href="./assets/scenario-layout.css">
-<link rel="stylesheet" href="./assets/retro-modern.css?v=news-article-excerpt">
+<link rel="stylesheet" href="./assets/retro-modern.css?v=news-selection">
 <link rel="stylesheet" href="./assets/private-service.css?v=1">
 <link rel="stylesheet" href="./assets/scenario-controls.css">
-<link rel="stylesheet" href="./assets/scenario-chat.css?v=chat-history">
+<link rel="stylesheet" href="./assets/scenario-chat.css?v=regime-chat">
 <link rel="stylesheet" href="./assets/market-regime/market-regime-tab.css?v=2">
 <script src="./assets/retro-fx.js?v=6.2-chat-history" defer></script>
-<script src="./assets/market-regime/market-regime-tab.js?v=regime-history-1" defer></script>
+<script src="./assets/market-regime/market-regime-tab.js?v=regime-chat" defer></script>
 <script src="../quote-monitor/market-state-feed.js"></script>
 <script>/* MIT License
 
@@ -27478,7 +27478,8 @@ function gxDraw(now){
     c.font='bold 16px Malgun Gothic';c.textAlign='center';const label=a.name;const w=c.measureText(label).width+18;c.fillStyle=a.isPlayer?'#b6f500':'#172b40e8';c.fillRect(a.x-w/2,a.y+13,w,25);c.fillStyle=a.isPlayer?'#172b40':'#e9edd7';c.fillText(label,a.x,a.y+31);
   }
 }
-function gxStepActor(a,dt){const t=a.path?.[0];a.walking=!!t;if(!t)return;const dx=t.x-a.x,dy=t.y-a.y,d=Math.hypot(dx,dy),step=Math.min(d,dt*(a===GX.player?210:70));if(d<2){a.path.shift();return;}a.x+=dx/d*step;a.y+=dy/d*step;a.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0);}
+const gxNpcSpeed=70;
+function gxStepActor(a,dt){const t=a.path?.[0];a.walking=!!t;if(!t)return;const dx=t.x-a.x,dy=t.y-a.y,d=Math.hypot(dx,dy),step=Math.min(d,dt*(a===GX.player?210:gxNpcSpeed));if(d<2){a.path.shift();return;}a.x+=dx/d*step;a.y+=dy/d*step;a.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0);}
 let gxLastStepSound=0;
 function gxFrame(now){
   requestAnimationFrame(gxFrame);const dt=Math.min((now-(GX.last||now))/1000,.05);GX.last=now;
@@ -27703,7 +27704,7 @@ gxSetRoom=function(room){
  const privateRoom=room==='myroom';if(room==='meeting'){if(GX.room!=='office')gxSetRoom('office');return gxOpen('collab');}
  GX.roomPositions[GX.room]={x:GX.player.x,y:GX.player.y};GX.room=privateRoom?'myroom':'office';Object.assign(GX.player,GX.roomPositions[GX.room]||{x:800,y:710},{dir:0,walking:false});
  GX.path=[];GX.keys.clear();GX.panel=null;S.modal=null;S.drawer=false;S.myroom.modal='';S.screen=privateRoom?'myroom':'agent';S.tab='chat';P41.tab='agent';
- GX.npcs=privateRoom?[]:gxPeople.map((p,i)=>({...p,x:500+(i%2)*580,y:490+Math.floor(i/2)*190,dir:0,path:[],walking:false,next:[11500,47000,28500,67500][i],phase:'work'}));gxFx('door');render();
+ GX.npcs=privateRoom?[]:gxPeople.map((p,i)=>({...p,x:500+(i%2)*580,y:490+Math.floor(i/2)*190,dir:0,path:[],walking:false,phase:'work'}));gxFx('door');render();
 };
 gxBackground=function(){return GX.room==='myroom'?'myroom':'office';};
 gxHotspots=function(){return GX.room==='myroom'?[
@@ -27736,6 +27737,7 @@ function wsConversationData(){
   selectedRoles:S.selectedRoles,...history,deferHistory:wsDeferHistory,renderMessage:renderBubble,
   agentStatus:wsVisibleStatus(),draft:S.drafts[wsContext()]||'',chatMin:GX.chatMin,run,
   workspace:{...(S.workspace||{}),conversationRun:wsRunForTab(),
+   regimeStatus:wsRegimeStatus,regimeView:GX.panel==='market-regime',
    sources:(S.workspace?.sources||[]).flatMap((source,index)=>wsVisibleSource(source)?[{...source,index}]:[])}
  };
 }
@@ -27751,7 +27753,7 @@ function wsScenarioData(){return {
 gxFeatureHTML=function(){
  window.whatIfScenarioActive=()=>GX.panel==='sim'||!!S.workspace?.globalOpen;
  if(GX.panel==='sim')return window.whatIfScenarioWindow(wsScenarioData());
- if(GX.panel==='market-regime')return '<section id="market-regime-panel" class="gx-market-regime" aria-label="시장국면" tabindex="0"><div class="gx-market-regime-content"></div></section>';
+ if(GX.panel==='market-regime')return '<section id="market-regime-panel" class="gx-market-regime" aria-label="시장국면" tabindex="0"><div class="gx-market-regime-content"></div><div class="ws-regime-chat-slot"></div></section>';
  if(!GX.panel)return '';let content='',title='';P41.featureRendering=true;
  try{
   if(GX.panel==='sim'){title='시나리오 분석';content=S.detailPage?analysisPage():scenario();}
@@ -27819,7 +27821,10 @@ gxFrame=function(now){
  if(!blocked){P41.jobClock+=dt*1000;let dx=0,dy=0;for(const k of GX.keys){if(['a','arrowleft'].includes(k))dx--;if(['d','arrowright'].includes(k))dx++;if(['w','arrowup'].includes(k))dy--;if(['s','arrowdown'].includes(k))dy++;}
   if(dx||dy){GX.path=[];const len=Math.hypot(dx,dy),nx=GX.player.x+dx/len*210*(GX.keys.has('shift')?1.8:1)*dt,ny=GX.player.y+dy/len*210*(GX.keys.has('shift')?1.8:1)*dt;if(officeCanStep(nx,GX.player.y))GX.player.x=nx;if(officeCanStep(GX.player.x,ny))GX.player.y=ny;GX.player.walking=true;GX.player.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0);}else{GX.player.path=GX.path;gxStepActor(GX.player,dt);}
   if(GX.player.walking&&now-gxLastStepSound>350){gxFx('step');gxLastStepSound=now;}
-  if(!reduce)for(const [i,a] of GX.npcs.entries()){if(P41.jobClock>a.next&&!a.path.length){a.path=gxPath(GX.room,a,{x:500+((i*179+Math.floor(P41.jobClock/1000)*9)%650),y:460+(i%2)*200});a.next=P41.jobClock+300000;}gxStepActor(a,dt);}
+  for(const actor of GX.npcs){
+   if(reduce)actor.walking=false;
+   else gxStepActor(actor,dt);
+  }
  }else{GX.player.walking=false;GX.npcs.forEach(a=>a.walking=false);}
  for(const h of gxHotspots())document.querySelector(`[data-hotspot="${h.id}"]`)?.classList.toggle('ready',gxNear(h));const near=gxHotspots().find(gxNear),label=document.querySelector('#gx-near-label');if(label)label.textContent=near?'[E] '+near.name:'사무실을 자유롭게 이동하세요.';gxDraw(now);
 };
@@ -27991,20 +27996,25 @@ const p42SetRoom=gxSetRoom,p42Open=gxOpen,p42Render=render,p42Action=gxAction,p4
 const p42Settings=settingsPage;
 settingsPage=function(){return p42Settings().replace('WHAT IF V3.2','WHAT IF V6.0');};
 function p42Spot(others=[]){for(let i=0;i<80;i++){const p=gxNearest('office',400+Math.random()*850,430+Math.random()*290);if(p&&others.every(a=>Math.hypot(a.x-p.x,a.y-p.y)>130))return p;}return gxNearest('office',700,600);}
-gxSetRoom=function(room){P42.aiOpen=false;const r=p42SetRoom(room);const spawn=gxNearest(GX.room,GX.player.x,GX.player.y);if(spawn)Object.assign(GX.player,spawn);if(GX.room==='office'){const used=[];for(const [i,a] of GX.npcs.entries()){Object.assign(a,p42Spot(used),{path:[],next:Infinity,idleStart:P41.jobClock,actAt:P41.jobClock+4300+i*1700+Math.random()*1800,speed:.75+Math.random()*.6});used.push(a);}gxDraw(performance.now());}return r;};
+gxSetRoom=function(room){P42.aiOpen=false;const r=p42SetRoom(room);const spawn=gxNearest(GX.room,GX.player.x,GX.player.y);if(spawn)Object.assign(GX.player,spawn);if(GX.room==='office'){const used=[];for(const a of GX.npcs){Object.assign(a,p42Spot(used),{path:[],idleStart:P41.jobClock-Math.random()*4500});used.push(a);}gxDraw(performance.now());}return r;};
 gxOpen=function(panel){P42.aiOpen=['sim','document','news'].includes(panel);GX.soundOpen=false;return p42Open(panel);};
 gxStepActor=function(a,dt){return p42Step(a,a===GX.player?dt:dt*(a.speed||1));};
-gxFrame=function(now){const blocked=GX.chatModal||GX.panel||GX.soundOpen||S.modal||S.myroom.modal||S.myroom.paused||document.hidden||document.activeElement?.matches('input,textarea,select');const reduce=S.preferences.reducedMotion||matchMedia('(prefers-reduced-motion:reduce)').matches;
- if(GX.phase==='game'&&!blocked&&!reduce)for(const a of GX.npcs){a.next=Infinity;if(a.path.length){a.wasMoving=true;}else if(a.wasMoving){a.wasMoving=false;a.idleStart=P41.jobClock;a.actAt=P41.jobClock+4300+Math.random()*6500;}else if(P41.jobClock>=a.actAt){const target=p59Destination(a);a.path=gxPath('office',a,target);a.wasMoving=true;a.actAt=Infinity;}}
+gxFrame=function(now){
+ const blocked=GX.chatModal||GX.panel||GX.soundOpen||S.modal||S.myroom.modal||S.myroom.paused||document.hidden||document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
+ if(GX.phase==='game'&&GX.room==='office'&&!blocked&&!p59ReduceMotion()){
+  for(const actor of GX.npcs){
+   if(officeInteraction.pending?.actor!==actor.id)p59UpdateWander(actor);
+  }
+ }
  p42Frame(now);
 };
 gxDraw=function(now){if(GX.phase!=='game')return;const cv=document.querySelector('.gx-stage canvas');if(!cv)return;const c=cv.getContext('2d');c.imageSmoothingEnabled=false;const bg=gxImage(gxBackground());c.fillStyle='#142438';c.fillRect(0,0,1536,864);if(bg.complete&&bg.naturalWidth)c.drawImage(bg,0,0,1536,864);
  const tint={morning:'#ffca8712',day:'#ffecb109',afternoon:'#aa649614',night:'#06113c33'};if(GX.room==='myroom'){c.fillStyle=tint[S.myroom.time]||tint.day;c.fillRect(0,0,1536,864);}
- const actors=[...GX.npcs,{...GX.player,key:GX.playerKind,name:'나',isPlayer:true}];
+ const reduce=p59ReduceMotion(),actors=[...GX.npcs,{...GX.player,key:GX.playerKind,name:'나',isPlayer:true}];
  if(GX.companion)actors.push({...GX.companion,isCompanion:true});
  if(GX.room==='office'){p59StepGuide(now);actors.push(P58.guide);}
  actors.sort((a,b)=>a.y-b.y);
- for(const a of actors){if(GX.room==='office'&&a===P58.guide){p58Guide(now,c);continue;}if(a.isCompanion){ppukkuDraw(c,a,now);continue;}const idle=!a.isPlayer&&!a.walking&&!a.path.length,im=gxImage((idle?'idle_':'sprite_')+a.key);if(!im.complete||!im.naturalWidth)continue;const size=GX.room==='myroom'?300:150;let frame=0;if(idle){let t=((P41.jobClock-(a.idleStart||0))%4500+4500)%4500;const times=[600,350,500,500,700,500,400,500].map(t=>t/0.9);while(frame<7&&t>=times[frame])t-=times[frame++];}else frame=a.walking?Math.floor(now/160)%4:0;
+ for(const a of actors){if(GX.room==='office'&&a===P58.guide){p58Guide(now,c);continue;}if(a.isCompanion){ppukkuDraw(c,a,now);continue;}const idle=!a.isPlayer&&!a.walking&&!a.path.length,im=gxImage((idle?'idle_':'sprite_')+a.key);if(!im.complete||!im.naturalWidth)continue;const size=GX.room==='myroom'?300:150;let frame=0;if(idle&&!reduce){let t=((P41.jobClock-(a.idleStart||0))%4500+4500)%4500;const times=[600,350,500,500,700,500,400,500].map(t=>t/0.9);while(frame<7&&t>=times[frame])t-=times[frame++];}else frame=a.walking?Math.floor(now/160)%4:0;
  c.fillStyle='#07131c44';c.beginPath();c.ellipse(a.x,a.y,22,7,0,0,7);c.fill();c.save();if(a.isPlayer&&typeof P58!=='undefined'&&P58.arrival)c.globalAlpha=Math.max(0,Math.min(1,(now-P58.arrival.at-450)/900));if(typeof p49Glowing==='function'&&p49Glowing(a.id))c.filter=P49_GLOW;c.drawImage(im,frame*256,idle?0:a.dir*256,256,256,a.x-size/2,a.y-size*.90625,size,size);c.restore();c.font=(a.isPlayer?'bold 14px ':'14px ')+'Pretendard';c.textAlign='center';c.fillStyle=a.isPlayer?'#fff29a':'#f2e5c8';c.shadowColor=a.isPlayer?'#292015':'transparent';c.shadowBlur=a.isPlayer?3:0;c.fillText(a.isPlayer?(S.profile.name||'나'):a.name,a.x,a.y+24);c.shadowBlur=0;}
 };
 const p42Use=gxUse;
@@ -28995,7 +29005,7 @@ WHATIF_QA.invalidEntry56=()=>onAction('enter',document.createElement('button'));
 
 /* V6.0: chart-first workstation, read-only market data and deterministic service FAQ. */
 function p57DocISODate(offset=0){const d=new Date(Date.now()+9*3600000);d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10);}
-const P57={tab:'quotes',mode:'attachment',market:A41.copy(GX_CONTENT57.snapshot),query:'',sort:'volume',busy:false,epoch:0,frozen:null,priceSeries:{},faqQuery:'',category:'전체',answer:null,details:false,activePanel:'market',news:{mode:'all',query:'',publisher:'',topicRows:[],companyRows:[],company:'',basket:[],status:'idle',companyStatus:'idle',busy:false,progress:'',updatedAt:null,companyUpdatedAt:null,error:'',companyError:'',stale:false,epoch:0},document:{view:'original',contentMode:'major',companyQuery:'',companyStatus:'',companies:[],company:null,companyBusy:false,begin:p57DocISODate(-30),end:p57DocISODate(),publicationType:'',status:'idle',busy:false,progress:'',updatedAt:null,error:'',records:[],page:1,totalCount:'0',totalPage:0,year:p57DocISODate().slice(0,4),reportCode:'11011',fsDiv:'CFS',financials:[],financialBusy:false,financialStatus:'idle',financialError:'',statementSection:'',xbrlBusy:false,downloadBusy:false,modal:null,modalReturnReceipt:''}};
+const P57={tab:'quotes',mode:'attachment',market:A41.copy(GX_CONTENT57.snapshot),query:'',sort:'volume',busy:false,epoch:0,frozen:null,priceSeries:{},faqQuery:'',category:'전체',answer:null,details:false,activePanel:'market',news:{mode:'all',query:'',publisher:'',topicRows:[],companyRows:[],company:'',status:'idle',companyStatus:'idle',busy:false,progress:'',updatedAt:null,companyUpdatedAt:null,error:'',companyError:'',stale:false,epoch:0},document:{view:'original',contentMode:'major',companyQuery:'',companyStatus:'',companies:[],company:null,companyBusy:false,begin:p57DocISODate(-30),end:p57DocISODate(),publicationType:'',status:'idle',busy:false,progress:'',updatedAt:null,error:'',records:[],page:1,totalCount:'0',totalPage:0,year:p57DocISODate().slice(0,4),reportCode:'11011',fsDiv:'CFS',financials:[],financialBusy:false,financialStatus:'idle',financialError:'',statementSection:'',xbrlBusy:false,downloadBusy:false,modal:null,modalReturnReceipt:''}};
 function p57RestorePriceSeries(){try{const stored=JSON.parse(sessionStorage.getItem('whatif.actual-quote-series.v1')||'{}'),cutoff=Date.now()-7*86400000,out={};for(const [code,rows] of Object.entries(stored)){if(!/^\d{6}$/.test(code)||!Array.isArray(rows))continue;out[code]=rows.filter(p=>Number.isFinite(Number(p?.price))&&Number(p.price)>0&&Number.isFinite(Date.parse(p.at))&&Date.parse(p.at)>=cutoff).slice(-120).map(p=>({price:Number(p.price),at:p.at}));}return out;}catch{return {};}}
 P57.priceSeries=p57RestorePriceSeries();
 function p57RecordPriceSeries(rows){if(P57.mode!=='live')return false;let changed=false;for(const row of rows||[]){if(!row?.dateConfirmed||!/^\d{6}$/.test(row.code||'')||!Number.isFinite(row.price)||row.price<=0||!Number.isFinite(Date.parse(row.tradeAt||'')))continue;const series=P57.priceSeries[row.code]||(P57.priceSeries[row.code]=[]),last=series.at(-1),timestamp=Date.parse(row.tradeAt);if(last&&Date.parse(last.at)===timestamp){if(last.price!==row.price){series[series.length-1]={price:row.price,at:row.tradeAt};changed=true;}continue;}if(last&&Date.parse(last.at)>timestamp)continue;series.push({price:row.price,at:row.tradeAt});if(series.length>120)series.splice(0,series.length-120);changed=true;}if(changed)try{sessionStorage.setItem('whatif.actual-quote-series.v1',JSON.stringify(P57.priceSeries));}catch{}return changed;}
@@ -29132,23 +29142,21 @@ function p57NewsCategory(value){const text=String(value||'').normalize('NFKC').t
 function p57NewsArticle(item,category=''){if(!item||typeof item!=='object')return null;const title=String(item.title||item.headline||'').trim();if(!title)return null;const url=String(item.url||item.link||'').trim();try{if(!['http:','https:'].includes(new URL(url).protocol))return null;}catch{return null;}const source=item.publisher||item.source||'',rawPublisher=typeof source==='object'?source.title:source;let publisher=String(item.domain||rawPublisher||'').trim();if(!publisher)publisher=new URL(url).hostname.replace(/^www\./,'');const rawDate=String(item.seendate||item.publishedAt||item.published_at||item.pubDate||'').trim(),dateMatch=rawDate.match(/^(\d{4})(\d{2})(\d{2})T?(\d{2})(\d{2})(\d{2})Z?$/),publishedAt=dateMatch?dateMatch[1]+'-'+dateMatch[2]+'-'+dateMatch[3]+'T'+dateMatch[4]+':'+dateMatch[5]+':'+dateMatch[6]+'Z':rawDate,id=url+'|'+category;return {id,title,publisher,category,url,publishedAt,summary:''};}
 function p57NewsNormalize(payload,category){if(!Array.isArray(payload?.articles))throw new Error('뉴스 데이터 형식을 확인할 수 없습니다.');const rows=payload.articles.map(item=>p57NewsArticle(item,category)).filter(Boolean);return [...new Map(rows.map(row=>[(row.url||row.id)+'|'+row.category,row])).values()];}
 function p57NewsVisible(){const news=P57.news,term=String(news.query||'').normalize('NFKC').toLowerCase().trim();let rows=news.mode==='company'?news.companyRows:news.mode==='all'?news.topicRows:news.topicRows.filter(row=>row.category===news.mode);if(news.publisher)rows=rows.filter(row=>row.publisher===news.publisher);if(term)rows=rows.filter(row=>(row.title+' '+row.publisher+' '+(P57_NEWS_CATEGORIES[row.category]||'')).normalize('NFKC').toLowerCase().includes(term));rows=[...rows].sort((a,b)=>(Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));return news.mode==='all'?[...new Map(rows.map(row=>[(row.url||row.id)+'|'+row.category,row])).values()]:rows;}
-function p57NewsPanelData(){const news=P57.news,sourceRows=news.mode==='company'?news.companyRows:news.topicRows,publishers=[...new Set(sourceRows.map(row=>row.publisher).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko')),companyMode=news.mode==='company',time=companyMode?news.companyUpdatedAt:news.updatedAt,updatedAt=time&&Number.isFinite(Date.parse(time))?p57Time(time,true):'시각 미확인';return {mode:news.mode,query:news.query,publisher:news.publisher,publishers,rows:p57NewsVisible(),selected:news.basket.map(row=>row.id),status:companyMode?news.companyStatus:news.status,busy:news.busy,progress:news.progress,updatedAt,error:companyMode?news.companyError:news.error,stale:news.stale,company:news.company||S.stock,companies:ASSET_MASTER.filter((asset,index,all)=>asset.code&&all.findIndex(other=>other.code===asset.code)===index),canAnalyze:S.selectedRoles.length>0};}
+function p57NewsPanelData(){const news=P57.news,sourceRows=news.mode==='company'?news.companyRows:news.topicRows,publishers=[...new Set(sourceRows.map(row=>row.publisher).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko')),companyMode=news.mode==='company',time=companyMode?news.companyUpdatedAt:news.updatedAt,updatedAt=time&&Number.isFinite(Date.parse(time))?p57Time(time,true):'시각 미확인';return {mode:news.mode,query:news.query,publisher:news.publisher,publishers,rows:p57NewsVisible(),selected:(S.workspace?.sources||[]).filter(source=>source.kind==='news').map(source=>source.id),status:companyMode?news.companyStatus:news.status,busy:news.busy,progress:news.progress,updatedAt,error:companyMode?news.companyError:news.error,stale:news.stale,company:news.company||S.stock,companies:ASSET_MASTER.filter((asset,index,all)=>asset.code&&all.findIndex(other=>other.code===asset.code)===index),canAnalyze:S.selectedRoles.length>0};}
 async function p57NewsRefresh(){const news=P57.news;if(news.busy)return;const epoch=++news.epoch;news.busy=true;news.error='';news.progress='최근 뉴스를 확인하고 있습니다.';p57PaintData();try{const topics=Object.keys(P57_NEWS_CATEGORIES),results=await Promise.allSettled(topics.map(async topic=>{const response=await fetch('/api/news/latest?topic='+encodeURIComponent(topic),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000)});if(!response.ok)throw new Error('HTTP '+response.status);const payload=await response.json();return {topic,rows:p57NewsNormalize(payload,topic),fetchedAt:payload.fetchedAt};}));if(epoch!==news.epoch)return;const successes=results.filter(result=>result.status==='fulfilled').map(result=>result.value),failures=results.length-successes.length;if(!successes.length)throw new Error('뉴스 API에 연결할 수 없습니다. 로그인과 서버 상태를 확인하세요.');const oldByTopic=new Map(topics.map(topic=>[topic,news.topicRows.filter(row=>row.category===topic)]));for(const result of successes)oldByTopic.set(result.topic,result.rows);news.topicRows=[...oldByTopic.values()].flat();news.updatedAt=successes.map(result=>result.fetchedAt).filter(Boolean).sort().at(-1)||new Date().toISOString();news.status=failures?'partial':'connected';news.stale=!!failures;news.error=failures?failures+'개 주제의 자료를 받지 못했습니다. 이전 결과가 있으면 유지합니다.':'';if(news.publisher&&!news.topicRows.some(row=>row.publisher===news.publisher))news.publisher='';}catch(error){if(epoch!==news.epoch)return;news.status='error';news.stale=!!news.topicRows.length;news.error=error?.message||'뉴스를 불러오지 못했습니다.';}finally{if(epoch===news.epoch){news.busy=false;news.progress='';p57PaintData();}}}
 async function p57CompanyNewsRefresh(){const news=P57.news;if(news.busy)return;const company=news.company||S.stock;if(!company)return gxToast('기사를 조회할 기업을 선택해 주세요.');const epoch=++news.epoch;news.busy=true;news.companyError='';news.progress=company+'의 최근 3개월 기사를 확인하고 있습니다.';p57PaintData();try{const response=await fetch('/api/news/company?company='+encodeURIComponent(company),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000)});if(!response.ok)throw new Error('HTTP '+response.status);const payload=await response.json();if(epoch!==news.epoch)return;news.companyRows=p57NewsNormalize(payload,'company').map(row=>({...row,sourceQuery:company}));news.companyUpdatedAt=payload.fetchedAt||new Date().toISOString();news.companyStatus='connected';news.publisher='';}catch(error){if(epoch!==news.epoch)return;news.companyStatus='error';news.companyError='기업별 뉴스를 불러오지 못했습니다. '+(error?.message||'');}finally{if(epoch===news.epoch){news.busy=false;news.progress='';p57PaintData();}}}
 function p57NewsSource(row){
  return {kind:'news',id:row.url,query:row.sourceQuery||'',category:row.category};
 }
 function p57FindNews(id){
- return [...P57.news.basket,...P57.news.companyRows,...P57.news.topicRows].find(row=>row.id===id);
+ return [...P57.news.companyRows,...P57.news.topicRows].find(row=>row.id===id);
 }
-function p57NewsToggle(id,origin){
+function p57NewsToggle(id){
  const row=p57FindNews(id);
  if(!row)return;
- if(!P57.news.basket.some(item=>item.id===id))return p57OpenNewsPreview(id,origin);
- P57.news.basket=P57.news.basket.filter(item=>item.url!==row.url);
- W65.sources=W65.sources.filter(source=>source.kind!=='news'||source.id!==row.url);
- persist();render();
- document.querySelector('[data-gx=p57-news-select][data-id="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
+ wsToggleSource({...p57NewsSource(row),title:row.title});
+ W65.chatTab='news';
+ persist();wsPaintConversation();p57PaintData();
 }
 function p57OpenNewsPreview(id,origin){
  const row=p57FindNews(id);
@@ -29227,7 +29235,7 @@ function p57OpenNewsPreview(id,origin){
     const data=await fetchPreview({user_excerpt:excerpt});
     if(request.signal.aborted)return;
     if(data.status!=='ready'||data.content_status!=='user_excerpt'||!data.preview_id)throw new Error(data.message||'기사 발췌를 추가하지 못했습니다.');
-    if(p57AddNewsPreview(row,data))dialog.close();
+    if(p57AddNewsSource(row,data))dialog.close();
     else showFeedback('선택한 기사 중 하나를 해제한 뒤 다시 추가해 주세요.');
    }catch(error){
     if(!request.signal.aborted)showFeedback(error.name==='TimeoutError'?'기사 조회 시간이 초과되었습니다.':error.message);
@@ -29238,7 +29246,7 @@ function p57OpenNewsPreview(id,origin){
  }
  dialog.addEventListener('click',event=>{
   if(event.target.closest('[data-news-preview-close]'))dialog.close();
-  if(event.target.closest('[data-news-preview-add]')&&article&&p57AddNewsPreview(row,article))dialog.close();
+  if(event.target.closest('[data-news-preview-add]')&&article&&p57AddNewsSource(row,article))dialog.close();
  });
  dialog.addEventListener('close',()=>{
   request.abort();dialog.remove();
@@ -29255,18 +29263,19 @@ function p57OpenNewsPreview(id,origin){
   })
   .catch(error=>{if(!request.signal.aborted)paint('unavailable',error.name==='TimeoutError'?'기사 조회 시간이 초과되었습니다.':error.message);});
 }
-function p57AddNewsPreview(row,article){
+function p57AddNewsSource(row,article){
  const existing=W65.sources.find(source=>source.kind==='news'&&source.id===row.url);
  if(!existing&&W65.sources.filter(source=>source.kind==='news').length>=8){
   gxToast('분석할 기사는 한 번에 최대 8건까지 선택할 수 있습니다.');return false;
  }
- const status=article.content_status==='user_excerpt'?'직접 입력한 발췌 · 새 토론에서 반영':'원문 확인 · 새 토론에서 반영';
- const source={...p57NewsSource(row),title:article.title,preview_id:article.preview_id,status};
+ const source={...p57NewsSource(row),title:article?.title||row.title};
+ if(article){
+  source.preview_id=article.preview_id;
+  source.status=article.content_status==='user_excerpt'?'직접 입력한 발췌 · 새 분석에서 반영':'원문 확인 · 새 분석에서 반영';
+ }
  if(existing)Object.assign(existing,source);
  else wsAdd(source);
- P57.news.basket=P57.news.basket.filter(item=>item.url!==row.url);
- P57.news.basket.push(row);
- persist();render();
+ persist();p57PaintData();wsPaintConversation();
  return true;
 }
 function p57NewsSend(){return wsNewDebate('news');}
@@ -29344,7 +29353,7 @@ document.addEventListener('input',e=>{
  if(e.target.id==='p57-news-filter'){P57.news.query=e.target.value;p57PaintData();}
  if(e.target.id==='p57-faq-query'){P57.faqQuery=e.target.value;P57.answer=null;document.querySelector('.p57-faq-list').innerHTML=p57Questions();document.querySelector('.p57-faq-answer').innerHTML=p57Answer();}
 });
-document.addEventListener('change',e=>{if(e.target.id==='p57-news-publisher'){wsClearSourceSelection('news');P57.news.publisher=e.target.value;p57PaintData();}if(e.target.id==='p57-news-company'){wsClearSourceSelection('news');P57.news.company=e.target.value;P57.news.companyRows=[];P57.news.companyStatus='idle';P57.news.publisher='';p57PaintData();p57CompanyNewsRefresh();}if(e.target.id==='p57-stock-select')p57Choose(e.target.value);if(e.target.id==='p57-sort'){P57.sort=e.target.value;p57PaintData();}if(e.target.id==='p57-source'){P57.mode=e.target.value;P57.epoch++;P57.busy=false;P57.frozen=null;P57.market=P57.mode==='attachment'?A41.copy(GX_CONTENT57.snapshot):{status:'connecting',rows:[],source:'live'};p57PaintData();p57UpdateQuote();if(P57.mode==='live')p57Poll();}if(e.target.id==='p57-faq-category'){P57.category=e.target.value;P57.answer=null;document.querySelector('.p57-faq-list').innerHTML=p57Questions();document.querySelector('.p57-faq-answer').innerHTML=p57Answer();}});
+document.addEventListener('change',e=>{if(e.target.id==='p57-news-publisher'){P57.news.publisher=e.target.value;p57PaintData();}if(e.target.id==='p57-news-company'){P57.news.company=e.target.value;P57.news.companyRows=[];P57.news.companyStatus='idle';P57.news.publisher='';p57PaintData();p57CompanyNewsRefresh();}if(e.target.id==='p57-stock-select')p57Choose(e.target.value);if(e.target.id==='p57-sort'){P57.sort=e.target.value;p57PaintData();}if(e.target.id==='p57-source'){P57.mode=e.target.value;P57.epoch++;P57.busy=false;P57.frozen=null;P57.market=P57.mode==='attachment'?A41.copy(GX_CONTENT57.snapshot):{status:'connecting',rows:[],source:'live'};p57PaintData();p57UpdateQuote();if(P57.mode==='live')p57Poll();}if(e.target.id==='p57-faq-category'){P57.category=e.target.value;P57.answer=null;document.querySelector('.p57-faq-list').innerHTML=p57Questions();document.querySelector('.p57-faq-answer').innerHTML=p57Answer();}});
 document.addEventListener('input',e=>{const d=P57.document;if(e.target.id==='p57-doc-company-query'){d.companyQuery=e.target.value;d.companyStatus='';d.companies=[];p57PaintData();}if(e.target.id==='p57-doc-begin'){d.begin=e.target.value;d.page=1;}if(e.target.id==='p57-doc-end'){d.end=e.target.value;d.page=1;}if(e.target.id==='p57-doc-year')d.year=e.target.value;});
 document.addEventListener('change',e=>{const d=P57.document;if(e.target.id==='p57-doc-type'){d.publicationType=e.target.value;d.page=1;}if(e.target.id==='p57-doc-report-code')d.reportCode=e.target.value;if(e.target.id==='p57-doc-fs-div')d.fsDiv=e.target.value;if(e.target.id==='p57-doc-section'){d.statementSection=e.target.value;p57PaintData();}if(e.target.id==='p57-doc-bulk-report')d.bulkReportCode=e.target.value;});
 document.addEventListener('click',e=>{if(e.target.classList?.contains('fig-doc-modal-shade'))p57DocClose();},true);
@@ -29366,7 +29375,7 @@ gxImage('qa_robot57');gxImage('qa_idle57');setInterval(()=>{if(!document.hidden&
 WHATIF_QA.service57=()=>({faqCount:GX_CONTENT57.faq.length,faqIds:GX_CONTENT57.faq.map(x=>x.id),faqSearch:q=>p57Search(q).map(x=>x.item.id),mode:P57.mode,market:A41.copy(P57.market),frozen:A41.copy(P57.frozen),tab:P57.tab,selected:GX_CONTENT57.faq.find(x=>x.id===P57.answer)||null});
 
 /* V6.0: shared controls, readable stationery, roaming guide and arrival VFX. */
-const P58={manualTime:null,manualRoomTime:null,boundary:p56Period(),arrival:null,guide:{x:440,y:688,dir:0,path:[],walking:false,next:0,speed:.85},lastDraw:0,result:null,pan:null};
+const P58={manualTime:null,manualRoomTime:null,boundary:p56Period(),arrival:null,guide:{x:440,y:688,dir:0,path:[],walking:false,actAt:Infinity,speed:.85},lastDraw:0,result:null,pan:null};
 S.mode='chat';
 const p58Toolbar=scenarioToolbar;
 scenarioToolbar=function({zoom=false}={}){return `<div class="p58-chart-controls"><div class="p58-control-group p58-period" role="group" aria-label="차트 주기"><b>차트 주기</b>${[['minute','분봉'],['day','일봉'],['month','월봉']].map(([k,l])=>`<button data-action="chart-${k}" aria-pressed="${S.chartMode===k}">${l}</button>`).join('')}</div><div class="p58-control-group p58-type" role="group" aria-label="표현 방식"><b>표현 방식</b>${[['line','선'],['candle','캔들'],['bar','OHLC']].map(([v,l])=>`<button data-action="v45-chart-type" data-value="${v}" aria-pressed="${V45.type===v}">${l}</button>`).join('')}</div><div class="p58-chart-navigation"><span>↔ 드래그로 구간 이동</span>${btn('chart-today','오늘로','sm')}${btn('chart-minus','−','sm','aria-label="차트 축소"')}${btn('chart-plus','+','sm','aria-label="차트 확대"')}${btn('chart-zoom',ico(zoom?'minimize':'expand')+(zoom?'축소':'확대'),'sm')}</div></div>`;};
@@ -29412,17 +29421,93 @@ function p59Destination(actor){
  if(!target){const candidates=[];for(let x=405;x<=1270;x+=45)for(let y=425;y<=735;y+=35){const p=gxNearest('office',x,y);if(free(p))candidates.push(p);}target=candidates.sort((a,b)=>Math.hypot(b.x-actor.x,b.y-actor.y)-Math.hypot(a.x-actor.x,a.y-actor.y))[0];}
  target=target||(actor.stop59&&others.every(o=>{const q=o.path?.at(-1)||o.stop59||o;return Math.hypot(actor.stop59.x-q.x,actor.stop59.y-q.y)>=P59.gap;})?{...actor.stop59}:{x:actor.x,y:actor.y});actor.stop59={...target};return target;
 }
+function p59ReduceMotion(){
+ return S.preferences.reducedMotion||matchMedia('(prefers-reduced-motion:reduce)').matches;
+}
+function p59IdleDelay(){
+ return 1800+Math.random()*6800;
+}
+function p59PlanWalk(actor){
+ // Sample a heading and a walking duration, then reserve a free place to stop.
+ const nearby=p59Actors().filter(other=>other!==actor);
+ const occupied=[GX.player,...nearby];
+ const reserved=[...occupied,...nearby.flatMap(other=>other.path.slice(-1))];
+ const speed=.8+Math.random()*.45;
+ const distance=gxNpcSpeed*speed*(2.2+Math.random()*3.8);
+ for(let attempt=0;attempt<32;attempt++){
+  const angle=Math.random()*2*Math.PI;
+  const length=attempt<20?distance:distance*.65;
+  const dx=length*Math.cos(angle),dy=length*Math.sin(angle),target={x:actor.x+dx,y:actor.y+dy};
+  if(!gxWalkable('office',target.x,target.y))continue;
+  if(reserved.some(other=>Math.hypot(target.x-other.x,target.y-other.y)<P59.gap))continue;
+  const blocked=occupied.some(other=>{
+   const rx=other.x-actor.x,ry=other.y-actor.y;
+   const progress=(rx*dx+ry*dy)/(length*length);
+   return progress>0&&progress<1&&Math.hypot(rx-dx*progress,ry-dy*progress)<60;
+  });
+  if(!blocked)return {target,speed};
+ }
+ return null;
+}
+function p59UpdateWander(actor){
+ if(actor.path.length){
+  actor.wasMoving=true;
+  return;
+ }
+ const now=P41.jobClock;
+ if(actor.wasMoving){
+  actor.wasMoving=false;
+  actor.idleStart=now;
+  actor.stop59={x:actor.x,y:actor.y};
+  actor.actAt=now+p59IdleDelay();
+ }
+ if(now<actor.actAt)return;
+ const walk=p59PlanWalk(actor);
+ if(!walk){
+  actor.actAt=now+500+Math.random()*1200;
+  return;
+ }
+ actor.speed=walk.speed;
+ actor.stop59=walk.target;
+ actor.path=[walk.target];
+ actor.wasMoving=true;
+}
 const p59Room=gxSetRoom;
-gxSetRoom=function(room){const out=p59Room(room);if(GX.room==='office'&&GX.panel!=='collab'){P58.guide.path=[];P58.guide.stop59={x:P58.guide.x,y:P58.guide.y};for(const a of p59Actors()){const close=p59Actors().some(o=>o!==a&&Math.hypot(a.x-o.x,a.y-o.y)<P59.gap);if(close){Object.assign(a,p59Destination(a),{path:[],walking:false});}a.stop59={x:a.x,y:a.y};}render();}return out;};
+gxSetRoom=function(room){
+ const out=p59Room(room);
+ if(GX.room==='office'&&GX.panel!=='collab'){
+  const actors=p59Actors();
+  for(const actor of actors){
+   actor.path=[];
+   actor.walking=false;
+   actor.wasMoving=false;
+   if(actors.some(other=>other!==actor&&Math.hypot(actor.x-other.x,actor.y-other.y)<P59.gap))
+    Object.assign(actor,p59Destination(actor));
+   actor.stop59={x:actor.x,y:actor.y};
+   actor.actAt=P41.jobClock+p59IdleDelay();
+  }
+  const firstWalkers=GX.npcs.slice();
+  for(let i=firstWalkers.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));
+   [firstWalkers[i],firstWalkers[j]]=[firstWalkers[j],firstWalkers[i]];
+  }
+  const movingCount=1+Math.floor(Math.random()*(firstWalkers.length-1));
+  for(const actor of firstWalkers.slice(0,movingCount))actor.actAt=P41.jobClock;
+  render();
+ }
+ return out;
+};
 function p59StepGuide(now){
  const a=P58.guide,dt=Math.min(.05,Math.max(0,(now-P58.lastDraw)/1000));P58.lastDraw=now;
- const blocked=GX.panel||GX.chatModal||GX.soundOpen||S.modal||S.myroom.modal||P58.arrival||document.hidden||now<(P58.guideHoldUntil||0)||Math.hypot(GX.player.x-a.x,GX.player.y-a.y)<150,reduce=S.preferences.reducedMotion||matchMedia('(prefers-reduced-motion:reduce)').matches;
- if(!blocked&&!reduce){if(!a.path.length&&now>a.next){a.path=gxPath('office',a,p59Destination(a));a.next=now+4500+Math.random()*7000;}gxStepActor(a,dt);}else a.walking=false;
+ const blocked=GX.panel||GX.chatModal||GX.soundOpen||S.modal||S.myroom.modal||P58.arrival||document.hidden||now<(P58.guideHoldUntil||0)||Math.hypot(GX.player.x-a.x,GX.player.y-a.y)<150||officeInteraction.pending?.actor==='qa57';
+ if(blocked||p59ReduceMotion()){a.walking=false;return;}
+ p59UpdateWander(a);
+ gxStepActor(a,dt);
 }
 function p58Guide(now,c){
  const a=P58.guide;
  const walk=a.walking&&a.path.length>0,id=walk?'qa_walk59_source':'qa_idle57',im=gxImage(id);if(!im.complete||!im.naturalWidth)return;
- const cache=walk?'qa_walk59':'qa_idle57';if(!P55.normalized.has(cache))P55.normalized.set(cache,p55Normalize(im,4,walk?4:2,walk?4:8));const atlas=P55.normalized.get(cache),frame=walk?Math.floor(now/180)%4:Math.floor(now/650)%8,row=walk?a.dir:0;P59.guideSprite={asset:id,frame,row,walking:!!walk};
+ const cache=walk?'qa_walk59':'qa_idle57';if(!P55.normalized.has(cache))P55.normalized.set(cache,p55Normalize(im,4,walk?4:2,walk?4:8));const atlas=P55.normalized.get(cache),frame=walk?Math.floor(now/180)%4:p59ReduceMotion()?0:Math.floor(now/650)%8,row=walk?a.dir:0;P59.guideSprite={asset:id,frame,row,walking:!!walk};
  c.save();if(p49Glowing('guide58')||officeInteraction.active?.actor==='qa57')c.filter=P49_GLOW;c.drawImage(atlas,frame*256,row*256,256,256,a.x-75,a.y-136,150,150);c.restore();
  c.save();if(p510BubbleVisible(now)){const bubble=gxImage('speech_bubble');if(bubble.complete&&bubble.naturalWidth)c.drawImage(bubble,a.x-111,a.y-183,222,68);else{c.fillStyle='#fff4d6';c.fillRect(a.x-111,a.y-183,222,57);c.strokeStyle='#8d6b40';c.strokeRect(a.x-111,a.y-183,222,57);}c.font='bold 17px Pretendard';c.textAlign='center';c.fillStyle='#3b3026';c.fillText('무엇이든 물어보세요',a.x,a.y-152,192);}c.font='bold 14px Pretendard';c.lineWidth=3;c.strokeStyle='#332e27';c.strokeText('QA 안내원',a.x,a.y+24);c.fillStyle='#fff1ca';c.fillText('QA 안내원',a.x,a.y+24);c.restore();
  const hit=document.querySelector('.p58-guide-hit');if(hit){hit.style.left=a.x/15.36+'%';hit.style.top=(a.y-65)/8.64+'%';}
@@ -29433,12 +29518,16 @@ p49Loading=function(){p59Loading();const page=document.querySelector('.p49-loadi
 function p59OpenScenario(){if(GX.panel!=='sim'){W65.tool=null;W65.chatTab='scenario';P63.zoom=false;}window.whatIfScenarioForceDynamic=false;P55.active='agent';P41.tab='agent';M48.view='room';GX.chat=false;GX.chatMin=false;return gxOpen('sim');}
 function openMarketRegime(){
  GX.chat=false;
+ W65.chatTab='regime';
+ W65.regimeChatOpen=true;
  gxOpen('market-regime');
+ handoffWindows?.restoreAgent();
+ void wsLoadRegimeSource();
  document.querySelector('#market-regime-panel')?.focus({preventScroll:true});
 }
 const p59GX=gxAction;
 gxAction=function(action,el){
- if(action==='p58-guide'||action==='interact'&&el?.dataset.hotspot==='qa57'){P58.guide.path=[];P58.guide.stop59={x:P58.guide.x,y:P58.guide.y};for(const a of GX.npcs){const end=a.path?.at(-1);if(end&&Math.hypot(end.x-P58.guide.x,end.y-P58.guide.y)<P59.gap)a.path=gxPath('office',a,p59Destination(a));}}
+ if(action==='p58-guide'||action==='interact'&&el?.dataset.hotspot==='qa57'){P58.guide.path=[];P58.guide.stop59={x:P58.guide.x,y:P58.guide.y};for(const a of GX.npcs){const end=a.path?.at(-1);if(end&&Math.hypot(end.x-P58.guide.x,end.y-P58.guide.y)<P59.gap)a.path=[];}}
  if(action==='p59-skip-video'){if(!P49.loading)return;P59.skipped++;const video=document.querySelector('#p49-travel-video');if(video){video.pause();video.removeAttribute('src');video.load();}p49Finish();if(GX.sound.enabled)gxAudio?.resume().catch(()=>{});return;}
  if(action==='p57-scenario-shortcut'||action==='market-regime-shortcut'){
   if(S.modal||S.myroom.modal||GX.soundOpen)return;
@@ -29682,10 +29771,10 @@ gxAction=function(action,el){
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-doc-download'){const d=P57.document;return p57DocDownload('original',d.modal?.rcept_no);}
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-doc-xbrl-download'){const code=document.getElementById('p57-doc-bulk-report')?.value||'11011';return p57DocDownload('xbrl',el.dataset.receipt,code);}
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-doc-finance-csv')return p57DocCSV();
- if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-mode'){const mode=el.dataset.mode;if(['all','politics','economy','society','company'].includes(mode)){if(P57.news.mode!==mode)wsClearSourceSelection('news');P57.news.mode=mode;P57.news.publisher='';if(mode==='company'&&!P57.news.company)P57.news.company=S.stock;p57PaintData();if(mode==='company'&&P57.news.companyStatus==='idle')p57CompanyNewsRefresh();}return;}
+ if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-mode'){const mode=el.dataset.mode;if(['all','politics','economy','society','company'].includes(mode)){P57.news.mode=mode;P57.news.publisher='';if(mode==='company'&&!P57.news.company)P57.news.company=S.stock;p57PaintData();if(mode==='company'&&P57.news.companyStatus==='idle')p57CompanyNewsRefresh();}return;}
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-refresh')return P57.news.mode==='company'?p57CompanyNewsRefresh():p57NewsRefresh();
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-company-refresh')return p57CompanyNewsRefresh();
- if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-select')return p57NewsToggle(el.dataset.id,el);
+ if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-select')return p57NewsToggle(el.dataset.id);
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-open')return p57OpenNewsPreview(el.dataset.id,el);
  if((GX.panel==='sim'||S.workspace?.globalOpen)&&action==='p57-news-send')return p57NewsSend();
  return p61GX(action,el);
@@ -30705,7 +30794,41 @@ const p64Poll=p57Poll;p57Poll=async function(...args){
 S.portfolioLots=[];render();p64Load();
 // Chat workspace: explicit evidence selection, immutable debate sessions, server events.
 const W65=S.workspace||(S.workspace={sources:[]});delete W65.target;W65.tool=null;W65.globalOpen=false;W65.chatTab='scenario';
-function wsContext(){return ['news','document'].includes(S.workspace?.chatTab)?S.workspace.chatTab:'scenario';}
+function wsContext(){return ['news','document','regime'].includes(S.workspace?.chatTab)?S.workspace.chatTab:'scenario';}
+let wsRegimeSource=null, wsRegimePending=null, wsRegimeStatus='';
+function wsShowRegimeStatus(message){
+ wsRegimeStatus=message;
+ const status=document.querySelector('.ws-chat-redesign[data-chat-tab="regime"] .ws-regime-status');
+ if(status)status.textContent=message;
+}
+function wsApplyRegimeSnapshot(snapshot){
+ if(snapshot?.data_mode!=='fabric_gold'||!snapshot.snapshot_version||!snapshot.as_of){
+  wsRegimeSource=null;
+  wsShowRegimeStatus('실제 시장국면 자료가 게시되면 분석할 수 있습니다.');
+  return;
+ }
+ wsRegimeSource={kind:'regime',id:snapshot.snapshot_version};
+ const name=snapshot.current?.regime_name;
+ wsShowRegimeStatus('기준일 '+snapshot.as_of+(name?' · '+name:'')+' · 확정 일별 자료');
+}
+function wsLoadRegimeSource(){
+ if(GX.panel==='market-regime'&&new URLSearchParams(location.search).get('mrx')==='sample'){
+  wsApplyRegimeSnapshot(null);
+  wsShowRegimeStatus('샘플 화면입니다. 실제 시장국면 자료에서 분석할 수 있습니다.');
+  return;
+ }
+ if(!wsRegimePending){
+  if(!wsRegimeSource)wsShowRegimeStatus('시장국면 자료를 불러오는 중입니다.');
+  wsRegimePending=window.whatIfMarketRegimeData.load().then(wsApplyRegimeSnapshot).catch(error=>{
+   if(!wsRegimeSource)wsShowRegimeStatus(error.status===401||error.status===403
+    ?'로그인하면 시장국면 자료를 분석할 수 있습니다.':'시장국면 자료를 불러오지 못했습니다. 다시 시도해 주세요.');
+  }).finally(()=>{wsRegimePending=null;});
+ }
+ return wsRegimePending;
+}
+document.addEventListener('whatif:market-regime-snapshot',event=>{
+ if(GX.panel==='market-regime'&&event.detail?.data_mode==='fabric_gold')wsApplyRegimeSnapshot(event.detail);
+});
 const wsSourceRuns=new Map(Object.entries(W65.sourceRuns||{}));
 function wsRunForTab(){return wsContext()==='scenario'?(currentRun()||W65.researchRun):
  wsSourceRuns.get(wsContext())?.run;}
@@ -30714,8 +30837,14 @@ function wsVisibleMessages(){return (S.chats.scenario||[]).filter(m=>m.kind!=='d
 function wsVisibleStatus(){return p62AgentStatus(wsRunForTab());}
 const wsRoles=()=>window.whatIfScenarioQuestionTargets(S.selectedRoles);
 function wsAdd(source){if(W65.sources.some(x=>x.kind===source.kind&&x.id===source.id))return;if(W65.sources.filter(x=>x.kind===source.kind).length>=8)return gxToast('자료는 종류별로 최대 8개까지 선택할 수 있습니다.');W65.sources.push({status:'선택됨 · 새 토론에서 반영',...source});persist();}
-function wsClearSourceSelection(kind){W65.sources=W65.sources.filter(x=>x.kind!==kind);if(kind==='news')P57.news.basket=[];if(kind==='document')P57.document.autoReceipt=null;persist();}
+function wsToggleSource(source){
+ const selected=W65.sources.findIndex(item=>item.kind===source.kind&&item.id===source.id);
+ if(selected>=0)W65.sources.splice(selected,1);
+ else wsAdd(source);
+}
+function wsClearSourceSelection(kind){W65.sources=W65.sources.filter(x=>x.kind!==kind);if(kind==='document')P57.document.autoReceipt=null;persist();}
 function wsSelection(key=wsContext()){
+ if(key==='regime')return wsRegimeSource?[wsRegimeSource]:[];
  return W65.sources.filter(source=>wsVisibleSource(source,key))
   .map(({kind,id,query='',category='economy',preview_id})=>({kind,id,query,category,...(preview_id?{preview_id}:{})}));
 }
@@ -30725,8 +30854,9 @@ p62Start=async function(run){
  const task=(async()=>{if(!run.research)await p62PrepareRun(run);if(!run.debateId){
    const roles=wsRoles();if(!roles.length)throw new Error('에이전트를 한 명 이상 선택해 주세요.');
    run.debateAttempt??=crypto.randomUUID();persist();
-   const sourcesForRun=run.workspaceTab?run.workspaceSources:wsSelection('scenario');
-   run.pendingDebateRequest??={...(run.research?{snapshot_id:sourcesForRun.find(x=>x.kind==='market')?.id}:{run_id:run.azureAnalysisId}),target_roles:roles,...(run.prepareOnly?{prepare_only:true}:{}),selected_sources:run.autoSummary?run.newsAdjustment?.sources||[]:sourcesForRun};const sources=run.pendingDebateRequest.selected_sources;const response=await p62Api('/api/debates',run.pendingDebateRequest,{'Idempotency-Key':`workspace-${run.id}-${run.debateAttempt}`});
+   const scenarioSources=run.inputSnapshot?.newsSources?.length?run.inputSnapshot.newsSources:run.newsAdjustment?.sources||[];
+   const sourcesForRun=run.workspaceTab?run.workspaceSources:run.autoSummary?scenarioSources:[...scenarioSources,...wsSelection('scenario')].slice(0,8);
+   run.pendingDebateRequest??={...(run.research?{snapshot_id:sourcesForRun.find(x=>x.kind==='market')?.id}:{run_id:run.azureAnalysisId}),target_roles:roles,...(run.prepareOnly?{prepare_only:true}:{}),selected_sources:sourcesForRun};const sources=run.pendingDebateRequest.selected_sources;const response=await p62Api('/api/debates',run.pendingDebateRequest,{'Idempotency-Key':`workspace-${run.id}-${run.debateAttempt}`});
    run.debateId=response.debate_id;run.debateSeq=0;run.debateRoles=run.pendingDebateRequest.target_roles;run.debateSources=sources;delete run.pendingDebateRequest;run.evidenceIndex={};run.debateSeen=[];run.evidenceReady=false;wsTokens.set(run.id,response.pubsub||{});run.startedAt=new Date().toISOString();
   }if(run.azureStatus!=='done')run.azureStatus='debating';run.workspaceStatus=run.azureStatus==='done'?'질문 응답 준비 중':'근거 준비 중';persist();wsQueueConversation();p62Poll(run);return run.debateId;})();
  wsStartLocks.set(run.id,task);try{return await task;}finally{wsStartLocks.delete(run.id);}
@@ -30763,9 +30893,9 @@ p62Event=function(run,event){
   for(const x of p.disclosures||[])run.evidenceIndex[x.source_id]??=x;
   for(const x of p.web_news||[])run.evidenceIndex[x.source_id]??={title:x.asset_name+' 웹 뉴스',citations:x.citations};
   run.sourceResults=p.selected_sources||[];
-  if(run.workspaceTab&&run.sourceResults.some(source=>source.status!=='ready'||source.content_status==='headline_only')){
+  if((run.workspaceTab||run.inputSnapshot?.includeNews)&&run.sourceResults.some(source=>source.status!=='ready'||source.content_status==='headline_only')){
    const text=run.sourceResults.some(source=>source.content_status==='headline_only')?'원문을 읽을 수 없는 뉴스는 제목에 한해 답변합니다.':'일부 자료를 읽지 못했습니다. 확인된 자료를 기준으로 답변합니다.';
-   S.chats.scenario.push({kind:'workspace-guidance',text,workspaceTab:run.workspaceTab,time:clock()});
+   S.chats.scenario.push({kind:'workspace-guidance',text,workspaceTab:run.workspaceTab||'scenario',time:clock()});
   }
   for(const x of W65.sources){const actual=run.sourceResults.find(y=>y.kind===x.kind&&y.id===x.id);if(actual)x.status=actual.status==='ready'?(actual.content_status==='headline_only'?'제목만 확인':actual.content_status==='user_excerpt'?'직접 입력한 발췌 · 근거 준비 완료':'근거 준비 완료'):('반영 불가 · '+actual.reason);}
  }
@@ -30821,10 +30951,16 @@ function wsMountGlobal(){
  document.querySelectorAll('.ws-global-host,.ws-global-launcher').forEach(el=>el.remove());
  if(['minutes','holdings'].includes(GX.panel))document.querySelector('.gx-chat-fab')?.remove();
  if(GX.phase!=='game'||['sim','minutes','holdings'].includes(GX.panel))return;
+ const regimeSlot=document.querySelector('#market-regime-panel .ws-regime-chat-slot');
+ if(regimeSlot){
+  document.querySelector('.gx-chat-fab')?.remove();
+  if(W65.regimeChatOpen)regimeSlot.innerHTML=window.whatIfScenarioConversation(wsConversationData());
+  return;
+ }
  if(GX.room!=='office'||GX.panel){
   const launcher=document.createElement('button');
   launcher.className='ws-global-launcher';launcher.type='button';launcher.dataset.ws='global-toggle';
-  launcher.textContent='뿌꾸 AI 챗봇';launcher.setAttribute('aria-expanded',String(!!W65.globalOpen));
+  window.whatIfPpukkuLauncher(launcher);launcher.setAttribute('aria-expanded',String(!!W65.globalOpen));
   document.body.append(launcher);
  }
  if(!W65.globalOpen)return;
@@ -30902,20 +31038,25 @@ document.addEventListener('click',event=>{const el=event.target.closest('[data-w
  if(action==='global-toggle'){if(GX.panel==='sim'){gxToast('오른쪽 자료·대화 패널을 이용하세요. 다른 공간에서도 이 버튼으로 열 수 있습니다.');return;}if(handoffWindows?.restoreAgent())return;W65.globalOpen=!W65.globalOpen;render();document.querySelector(W65.globalOpen?'.ws-global-host [data-ws=global-close]':'.ws-global-launcher')?.focus();return;}
  if(action==='global-close'){W65.globalOpen=false;render();document.querySelector('.ws-global-launcher')?.focus();return;}
  if(action==='linked-stress'){W65.globalOpen=false;gxOpen('sim');return;}
+ if(action==='choose-chat-source'){
+  if(!['news','document'].includes(el.dataset.context))return;
+  p59OpenScenario();
+  selectScenarioTab(el.dataset.context);
+  return;
+ }
  if(action==='start'){
   W65.discussionOpen=false;
   const context=wsContext();
   if(context==='scenario'&&!currentRun())return gxToast('먼저 시뮬레이션을 실행해 주세요.');
   return wsNewDebate(context);
  }
- if(action==='remove-source'){const removed=W65.sources.splice(Number(el.dataset.index),1)[0];if(removed)P57.news.basket=P57.news.basket.filter(x=>x.url!==removed.id);persist();render();return;}
+ if(action==='remove-source'){const removed=W65.sources.splice(Number(el.dataset.index),1)[0];if(removed){persist();if(removed.kind==='news'){p57PaintData();wsPaintConversation();}else render();}return;}
  if(action==='document-add'){
   const row=el.dataset.receipt?P57.document.records.find(record=>record.rcept_no===el.dataset.receipt):P57.document.modal;
   if(!row)return;
-  const selected=W65.sources.some(source=>source.kind==='document'&&source.id===row.rcept_no);
-  if(selected&&el.dataset.receipt) W65.sources=W65.sources.filter(source=>source.kind!=='document'||source.id!==row.rcept_no);
-  else wsAdd({kind:'document',id:row.rcept_no,title:row.report_nm});
-  if(!el.dataset.receipt)p57DocClose();
+  const source={kind:'document',id:row.rcept_no,title:row.report_nm};
+  if(el.dataset.receipt)wsToggleSource(source);
+  else{wsAdd(source);p57DocClose();}
   W65.chatTab='document';persist();wsPaintConversation();p57PaintData();return;
  }
  if(action==='market-add'){const snap=window.WHATIF_MARKET_STATE;if(!snap?.snapshot_id)return gxToast('시장 스냅샷을 수신한 뒤 선택해 주세요.');wsAdd({kind:'market',id:snap.snapshot_id,title:'시장 관측 · '+(snap.as_of||snap.snapshot_id)});render();}
@@ -30981,6 +31122,16 @@ function selectLiveTab(key){
  document.querySelector('#live-tab-'+key)?.focus({preventScroll:true});
 }
 function selectScenarioTab(key,origin){
+ const fromChat=origin?.closest('.ws-chat-tabs');
+ if(fromChat&&(key==='regime'||GX.panel==='market-regime')){
+  if(W65.chatTab!==key){
+   W65.chatTab=key;W65.discussionOpen=false;
+   wsPaintConversation();
+  }
+  if(key==='regime')void wsLoadRegimeSource();
+  document.querySelector('#chat-tab-'+key)?.focus({preventScroll:true});
+  return;
+ }
  if(!['scenario','market','news','document'].includes(key))return;
  if(GX.panel!=='sim'){
   if(!origin?.closest('.ws-chat-tabs'))return;
@@ -30988,7 +31139,7 @@ function selectScenarioTab(key,origin){
  }
  const changed=(W65.tool||'scenario')!==key||(key!=='market'&&wsContext()!==key);
  if(changed){
-  wsClearSourceSelection('news');wsClearSourceSelection('document');
+  wsClearSourceSelection('document');
   W65.tool=key==='scenario'?null:key;
   if(key!=='market')W65.chatTab=key;
   W65.discussionOpen=false;
@@ -31022,6 +31173,7 @@ document.addEventListener('keydown',event=>{
  else selectScenarioTab(tabs[next].dataset.workspaceTab,tab);
 });
 function wsAskForSource(context){
+ if(context==='regime'){void wsLoadRegimeSource();return;}
  const text=context==='news'?'선택한 뉴스가 없어요. 기사를 선택하면 분석해 드릴게요.':'선택한 공시가 없어요. 공시를 선택하면 분석해 드릴게요.';
  if(wsVisibleMessages().at(-1)?.text===text)return;
  S.chats.scenario.push({kind:'workspace-guidance',text,workspaceTab:context,time:clock()});
@@ -31130,15 +31282,15 @@ function clearDeletedWorkspace(){handoff.cancel();handoffWindows.closeViews();fo
 try{const capabilityResponse=await fetch('/api/me',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});const capability=capabilityResponse.ok?await capabilityResponse.json():{};window.whatIfWorkspaceStorage={enabled:capability.workspace_storage_enabled===true,reason:capability.workspace_storage_reason||'서버 보관·설정 기능의 연결 상태를 확인할 수 없습니다.'};}catch{window.whatIfWorkspaceStorage={enabled:false,reason:'서버 보관·설정 기능 연결 확인 실패 · 기존 분석과 대화는 유지됩니다.'};}
 const handoffSimilarity=window.installWhatIfSimilarity({names:()=>Object.fromEntries(ASSET_MASTER.map(x=>[x.code,x.name]))});
 const handoff=window.installWhatIfHandoff({research:()=>W65.researchMode||!currentRun(),windowLayout:()=>handoffWindows?.capture()||{},restoreWindows:v=>handoffWindows?.restore(v),state:S,mode:()=>P63.mode,model:()=>P63.model,holdings:()=>S.portfolioLots||[],chart:()=>P63.chart,setChart:value=>Object.assign(P63.chart,value),recordSelection:text=>S.chats.scenario.push({kind:'azure-status',text,time:clock()}),setModel:(value)=>{P63.model=value;S.stressModel=value;},setMode:(value)=>{P63.mode=value;S.stressMode=value;},
- names:()=>Object.fromEntries(ASSET_MASTER.map(x=>[x.code,x.name])),current:currentRun,repaint:()=>render(),persist,commit:run=>{P63.cleared=false;W65.researchMode=false;S.runs=S.runs.filter(previous=>previous.id!==run.id);S.runs.push(run);S.runId=run.id;S.chats.scenario.push({kind:'simulation',runId:run.id,time:clock()});},startAgents:run=>p62Start(run)});
+ names:()=>Object.fromEntries(ASSET_MASTER.map(x=>[x.code,x.name])),current:currentRun,repaint:()=>render(),persist,commit:run=>{P63.cleared=false;W65.researchMode=false;S.runs=S.runs.filter(previous=>previous.id!==run.id);S.runs.push(run);S.runId=run.id;S.chats.scenario.push({kind:'simulation',runId:run.id,time:clock()});},startAgents:run=>p62Start(run),newsSources:()=>wsSelection('news')});
 runSim=handoff.run;
 const handoffSendChat=sendChat;sendChat=function(key,text=S.drafts[key]){if(key==='scenario')return wsAsk(text,wsContext());return handoffSendChat(key,text);};
 handoffWindows=window.installWhatIfWindows({
  repaint:()=>render(),changed:()=>{persist();handoff.syncSettings();},active:()=>GX.phase==='game',authenticated:()=>!!taskIdentity||['127.0.0.1','localhost'].includes(location.hostname),
- keepAgent:()=>{W65.globalOpen=true;},openAnalysis:()=>p59OpenScenario(),
+ keepAgent:()=>{if(GX.panel==='market-regime')W65.regimeChatOpen=true;else W65.globalOpen=true;},openAnalysis:()=>p59OpenScenario(),
  minimize:()=>{GX.panel=null;W65.globalOpen=false;render();},
  closeAnalysis:()=>{handoff.cancel();W65.researchMode=true;W65.researchRun=null;GX.panel=null;W65.globalOpen=false;render();},
- closeAgent:()=>{W65.globalOpen=false;},
+ closeAgent:()=>{if(GX.panel==='market-regime')W65.regimeChatOpen=false;else W65.globalOpen=false;},
  notify:gxToast,
  status:()=>W65.researchMode?'독립 리서치':currentRun()?p62AgentStatus(currentRun()):'분석 준비',
  portfolioPanel:()=>{if(GX.phase!=='game')return null;const template=document.createElement('template');template.innerHTML=window.whatIfScenarioLiveMarketStatePanel({...p57LiveMarketStateData(),...p57PanelResult()});return template.content.firstElementChild;},

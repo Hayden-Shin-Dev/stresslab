@@ -31,6 +31,7 @@ from sources import NotFound
 
 log = logging.getLogger("debate.orchestrator")
 _SOURCE_REVIEW = "selected-source-review"
+_REGIME_REVIEW = "market-regime-review"
 
 
 class TransientError(Exception):
@@ -83,6 +84,9 @@ class Orchestrator:
             await self._fail(d["debate_id"], f"근거 없음: {e}")
             return
         source_status = bundle.get("selected_sources", [])
+        if bundle["run_id"] == _REGIME_REVIEW and not any(s["status"] == "ready" for s in source_status):
+            await self._fail(d["debate_id"], "선택한 시장국면 스냅샷을 조회할 수 없습니다. 시장국면을 새로 불러와 주세요.")
+            return
         if (source_status and all(source["kind"] in ("news", "document") for source in source_status)
                 and not any(source["status"] == "ready" for source in source_status)):
             await self._fail(d["debate_id"], "선택한 원문을 읽지 못했습니다. 다른 자료를 선택해 주세요.")
@@ -102,6 +106,29 @@ class Orchestrator:
     async def _bundle(self, d, selections=()) -> dict:
         if d.get("evidence_bundle_id"):
             return await self.store.get_bundle(d["evidence_bundle_id"])
+        if d["trigger"] == "user" and len(selections) == 1 and selections[0].kind == "regime":
+            bundle = await self._regime_bundle(d, selections[0].id)
+        else:
+            bundle = await self._standard_bundle(d, selections)
+        await self._publish_bundle(d, bundle)
+        return bundle
+
+    async def _regime_bundle(self, d, version):
+        from regime_snapshot import SnapshotRejected, validate_snapshot_row
+
+        try:
+            row = await asyncio.wait_for(self.store.get_regime_snapshot(version), timeout=5)
+            regime = validate_snapshot_row(row)
+            if regime.get("snapshot_version") != version or not regime.get("as_of") or not regime.get("current"):
+                raise SnapshotRejected("SNAPSHOT_METADATA_MISMATCH")
+        except SnapshotRejected:
+            regime = None
+        except Exception as exc:
+            raise TransientError(f"시장국면 근거 조회 실패: {type(exc).__name__}") from exc
+        selected = [{"kind": "regime", "id": version, "status": "unavailable"}] if regime is None else None
+        return ev.build_bundle(d["debate_id"], {"run_id": _REGIME_REVIEW}, None, selected=selected, regime=regime)
+
+    async def _standard_bundle(self, d, selections):
         from selected_evidence import resolve
         # A News/Document discussion uses the API's default run only as a routing value.
         reviewing_sources = (d["trigger"] == "user" and not d.get("snapshot_id") and selections
@@ -137,7 +164,9 @@ class Orchestrator:
                 log.error("뉴스 조회 중 예외, 뉴스 없이 진행: %r", nws)
                 nws = {"status": "failed", "window": None, "items": [], "errors": [type(nws).__name__]}
         selected = await resolve(selections, snap, preview_reader=self.store.get_news_preview, user_id=d["user_id"])
-        bundle = ev.build_bundle(d["debate_id"], run, snap, disc, nws, selected)
+        return ev.build_bundle(d["debate_id"], run, snap, disc, nws, selected)
+
+    async def _publish_bundle(self, d, bundle):
         await self.store.save_bundle(bundle)
         await self.store.update_debate(d["debate_id"], evidence_bundle_id=bundle["evidence_bundle_id"],
                                        snapshot_id=bundle["snapshot_id"])
@@ -170,7 +199,6 @@ class Orchestrator:
                          for s in bundle["S_sources"] if s.get("kind") == "web_news"],
         })
         await self.publisher.flush(d["debate_id"])
-        return bundle
 
     # ------------------------------------------------------------------ 회의 (차례 발언)
     async def _meeting(self, d, bundle, final_attempt):
@@ -364,7 +392,7 @@ class Orchestrator:
             "agenda": agenda or _agenda(bundle),
             "selected_source_text": [{key: source.get(key) for key in ("id", "title", "excerpt", "source_uri", "content_status")}
                                      for source in bundle["S_sources"]
-                                     if source.get("kind") in ("selected_news", "selected_document")],
+                                     if source.get("kind") in ("selected_news", "selected_document", "selected_regime")],
             "failed_roles": sorted({m["role"] for m in msgs if m["status"] == "failed"}),
             "silent_roles": sorted({m["role"] for m in msgs if m["status"] == "published" and is_silent(m["output"])}),
             "messages": [{**_turn_history(m), "phase": m["phase"],
@@ -439,6 +467,8 @@ _SHOCK_NAMES = {"scenario_shock_usdkrw": "원/달러 환율", "scenario_shock_us
 
 def _agenda(bundle) -> str:
     """사회자가 근거에 맞는 토론 안건을 제시합니다."""
+    if bundle["run_id"] == _REGIME_REVIEW:
+        return "기준 거래일의 시장국면, 관련 지표와 유사 과거 사례를 바탕으로 관측과 모델 판정의 한계를 설명해 주세요."
     if bundle["run_id"] == _SOURCE_REVIEW:
         return "선택한 기사와 공시 원문에서 확인한 사실과 근거의 한계를 정리해 주세요."
     parts = []

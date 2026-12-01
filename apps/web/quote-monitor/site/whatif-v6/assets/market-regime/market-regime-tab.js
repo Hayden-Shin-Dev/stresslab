@@ -116,6 +116,7 @@
     state.status = 'loading'; state.error = null; paint();
     (useSample ? fetchJson(SAMPLE_URL) : window.whatIfMarketRegimeData.load({ force: !!force })).then(validate).then(function (s) {
       state.snap = s; state.status = 'ready'; state.staleError = null; state.loadedAt = Date.now();
+      document.dispatchEvent(new CustomEvent('whatif:market-regime-snapshot', {detail:s}));
       if (state.selected >= ((s.similar && s.similar.neighbors) || []).length) state.selected = 0;
       paint();
     }).catch(function (e) {
@@ -526,9 +527,10 @@
   }
   function setTab(t, focus) {
     var p = panel();
-    if (p) state.scroll[state.tab] = p.scrollTop;
+    var scroller = p && (p.querySelector('.ws-regime-chat-slot > .ws-side-panel') ? host() : p);
+    if (scroller) state.scroll[state.tab] = scroller.scrollTop;
     state.tab = t; paint();
-    if (p) p.scrollTop = 0;
+    if (scroller) scroller.scrollTop = 0;
     if (focus) { var b = state.root.querySelector('[data-mrx-tab="' + t + '"]'); if (b) b.focus(); }
   }
   function closePanel() {

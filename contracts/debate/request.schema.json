@@ -7,7 +7,8 @@
           "enum": [
             "news",
             "document",
-            "market"
+            "market",
+            "regime"
           ],
           "title": "Kind",
           "type": "string"
@@ -34,6 +35,19 @@
           ],
           "title": "Category",
           "type": "string"
+        },
+        "preview_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preview Id"
         }
       },
       "required": [

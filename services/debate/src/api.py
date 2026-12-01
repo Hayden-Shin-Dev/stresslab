@@ -581,6 +581,10 @@ def create_app(deps: Optional[Deps] = None) -> FastAPI:
             row = await d.reader.stress_run(body.run_id)
             if row is None or row["user_id"] != user_id:
                 raise HTTPException(404, "분석 결과를 찾을 수 없습니다. 분석을 다시 실행하세요.")
+        if any(item.kind == "regime" for item in body.selected_sources):
+            if (len(body.selected_sources) != 1 or body.run_id or body.snapshot_id
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", body.selected_sources[0].id)):
+                raise HTTPException(422, "시장국면 스냅샷 하나를 선택해 주세요.")
         debate_id = "d-" + (_key(user_id, idempotency_key) if idempotency_key else uuid.uuid4().hex[:16])
         req = _start_request(debate_id, user_id, "user", None, body.run_id or d.default_run_id, body.snapshot_id)
         req["target_roles"] = list(dict.fromkeys(body.target_roles))

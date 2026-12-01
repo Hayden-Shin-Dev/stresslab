@@ -119,6 +119,8 @@ export default function RegimePage({ apiBase }) {
 
 **바닐라 JS 메뉴 전환** — `web/regime-dashboard/menu-integration-example.html` 참고.
 
-## 6. 토론 AI와의 관계 (참고)
+## 6. 뿌꾸 AI 챗봇 연동
 
-토론 AI 프롬프트 V1.6에는 국면 분석용 `metric_id`가 정의돼 있지 않고, 프롬프트도 새 `metric_id`를 임의로 만들지 말라고 규정합니다. 그래서 이 API를 토론 근거(`D_sources`)로 쓰려면 프롬프트 담당자와 서버 담당자가 항목을 따로 정의해야 합니다. 이번 산출물에는 포함하지 않았습니다.
+시장국면 탭에서 토론을 시작할 때 기존 토론 API의 selected_sources에 kind=regime과 화면 스냅샷의 snapshot_version을 전달합니다. 요청에는 이 근거 하나만 포함합니다. 토론 실행기는 PostgreSQL regime.snapshot에서 같은 버전의 확정 일별 행을 읽고 저장 해시를 검증합니다. 브라우저에서 입력한 수치나 샘플 데이터는 토론 근거로 받지 않습니다.
+
+현재 지표, 확정 국면과 전환 후보, 과거 전이 빈도 및 유사 사례를 기존 D_sources·S_sources 형식으로 모델에 전달합니다. 후속 질문은 토론에 저장된 근거 묶음을 사용합니다. 프론트 앱과 함께 공통 API 및 토론 실행기 이미지를 갱신해야 하며 토론 실행기의 PostgreSQL 계정으로 regime.snapshot을 읽을 수 있어야 합니다.

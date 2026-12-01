@@ -276,18 +276,18 @@
       : data.status === "error" ? `${data.error || "뉴스 데이터를 가져오지 못했습니다."}${data.stale ? " · 이전 조회 결과 표시 중" : ""}`
       : "최근 뉴스를 불러오는 중입니다.";
     const rowHTML = rows.map((row, index) => {
-      const checked = selected.has(row.id);
+      const checked = selected.has(row.url);
       const title = escape(row.title || "제목 미확인");
       const publisher = escape(row.publisher || "언론사 미확인");
       const category = {politics:"정치",economy:"경제",society:"사회",company:"기업"}[row.category] || "뉴스";
       return `<tr data-source-row="${escape(row.id)}"${checked ? ' class="is-selected"' : ""}>
-        <td class="source-align-center"><button type="button" class="source-table-action" data-gx="p57-news-select" data-id="${escape(row.id)}" aria-pressed="${checked}" aria-label="${title} ${checked ? "선택 취소" : "미리보기 후 근거 추가"}">${checked ? "✓" : "+"}</button></td>
+        <td class="source-align-center"><button type="button" class="source-table-action" data-gx="p57-news-select" data-id="${escape(row.id)}" aria-pressed="${checked}" aria-label="${title} ${checked ? "선택 취소" : "분석에 추가"}">${checked ? "✓" : "+"}</button></td>
         <td class="source-align-center source-rank">${index + 1}</td>
-        <th scope="row" class="source-subject"><strong title="${title}">${title}</strong></th>
+        <th scope="row" class="source-subject"><button type="button" class="source-table-action source-news-title" data-gx="p57-news-open" data-id="${escape(row.id)}" aria-haspopup="dialog" title="${title} 원문 미리보기">${title}</button></th>
         <td class="source-category">${category}</td>
         <td class="source-publisher" title="${publisher}">${publisher}</td>
         <td class="source-time">${sourceTime(row.publishedAt)}</td>
-        <td class="source-align-center">${row.url ? `<button type="button" class="source-table-action" data-gx="p57-news-open" data-id="${escape(row.id)}" aria-label="${title} 원문 미리보기">보기</button>` : "—"}</td>
+        <td class="source-align-center">${row.url ? `<a class="source-open" href="${escape(row.url)}" target="_blank" rel="noopener noreferrer" aria-label="${title} 기사 새 창에서 보기">보기 ↗</a>` : "—"}</td>
       </tr>`;
     }).join("");
     const table = sourceTable({
@@ -475,7 +475,7 @@
                   </div>`).join("")}
               </div>
               <div class="scenario-play-actions">
-                <label class="scenario-news-toggle"><input type="checkbox" role="switch" data-scenario-news>실시간 뉴스 반영</label>
+                <label class="scenario-news-toggle"><input type="checkbox" role="switch" data-scenario-news title="뉴스 탭에서 고른 기사를 AI 분석 근거로 사용합니다.">실시간 뉴스 반영</label>
                 <button class="fig-run-button" type="button" data-action="run-sim" aria-label="시뮬레이션 실행">PLAY <img src="${image("play-arrow.png")}" alt=""></button>
               </div>
             </section>

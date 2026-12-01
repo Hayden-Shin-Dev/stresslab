@@ -254,7 +254,8 @@ window.installWhatIfWindows=function(a){
   }
   function mount(){
     const screen=document.querySelector('.ws-scenario-overlay .fig-scenario-screen');
-    const agent=screen?.querySelector('.ws-side-panel')||document.querySelector('.ws-global-host > .ws-side-panel');
+    const regime=document.querySelector('#market-regime-panel');
+    const agent=screen?.querySelector('.ws-side-panel')||document.querySelector('.ws-regime-chat-slot > .ws-side-panel,.ws-global-host > .ws-side-panel');
     const globalHost=agent?.closest('.ws-global-host');
     const result=resultRequested?a.resultPanel():null;
     const portfolio=screen?.querySelector('.fig-live-state-panel')||((layout.portfolio&&layout.portfolio.mode!=='dock')?a.portfolioPanel?.():null);
@@ -316,10 +317,15 @@ window.installWhatIfWindows=function(a){
     if(screen){const actions=document.createElement('nav');actions.className='handoff-analysis-actions';actions.setAttribute('aria-label','분석창 관리');
       for(const [symbol,label,fn] of [['−','최소화',a.minimize],['×','분석 종료',()=>{resultRequested=false;delete layout.result;a.closeAnalysis();}]]){const b=document.createElement('button');b.type='button';b.textContent=symbol;b.setAttribute('aria-label',label);b.title=label;b.onclick=fn;actions.append(b);}{const home=screen.querySelector(':scope > .fig-home');if(home)home.after(actions);else screen.prepend(actions);}
     }
-    if(screen&&a.active()){
+    if((screen||regime)&&a.active()){
       const bar=document.createElement('nav');bar.className='handoff-taskbar';bar.setAttribute('aria-label','열린 작업');
-      const button=document.createElement('button');button.type='button';button.textContent='뿌꾸 AI 챗봇';
-      button.onclick=()=>dock('agent');bar.append(button);document.body.append(bar);
+      const button=document.createElement('button');button.type='button';window.whatIfPpukkuLauncher(button);
+      button.setAttribute('aria-label','뿌꾸 AI 챗봇');
+      button.onclick=()=>{
+        dock('agent');
+        if(regime&&innerWidth<=850)document.querySelector('.ws-regime-chat-slot > .ws-side-panel')?.scrollIntoView({block:'nearest'});
+      };
+      bar.append(button);document.body.append(bar);
     }
     painting=false;
     fitAgent();

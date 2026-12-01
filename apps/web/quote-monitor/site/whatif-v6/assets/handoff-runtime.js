@@ -128,7 +128,6 @@ window.installWhatIfHandoff = function (a) {
     const toggle=root.querySelector('[data-scenario-news]');
     toggle.checked=s.scenarioIncludeNews===true;
     toggle.disabled=!!pending;
-
     for(const button of root.querySelectorAll('[data-shock-step]')){
       button.disabled=!!pending;
       button.addEventListener('click',()=>{
@@ -173,6 +172,7 @@ window.installWhatIfHandoff = function (a) {
   },true);
 
   async function run(){if(pending)return;const snapshot={...input(),at:new Date().toISOString()},selected=snapshot.codes;
+    if(snapshot.includeNews)snapshot.newsSources=a.newsSources?.()||[];
     if(!selected.length||!WHATIF_STRESS_HORIZONS.includes(snapshot.horizon))return;
     const key=modelKey();
     const conditional=snapshot.model===WHATIF_CONDITIONAL_MODEL;
